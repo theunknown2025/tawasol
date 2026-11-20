@@ -1,4 +1,4 @@
-import { useRef, useState, type ReactNode } from "react";
+import { useMemo, useRef, useState, type ReactNode } from "react";
 import {
   ClipboardList,
   Plus,
@@ -27,6 +27,16 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
+import { AiDescriptionAssist } from "@/components/admin/AiDescriptionAssist";
+import {
+  AiPlanificationAssist,
+  PlanificationAiButton,
+} from "@/components/admin/AiPlanificationAssist";
+import {
+  descriptionSectionHint,
+  missingDescriptionSectionFields,
+  type PlanificationBrief,
+} from "@/lib/planificationAi";
 import {
   Table,
   TableBody,
@@ -55,11 +65,18 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { useProjets } from "@/hooks/useProjets";
+import { usePersonnel } from "@/hooks/usePersonnel";
 import { getProjetDocumentSignedUrl } from "@/lib/projetDocumentsApi";
 import { ResponsableModal } from "./projet/ResponsableModal";
 import { GanttPreview } from "./projet/GanttPreview";
-import type { ProjetKpi, ProjetPlanItem, ProjetWithPlan } from "@/types/projet";
-import { MAROC_REGIONS, provincesForRegion } from "@/types/projet";
+import type { ProjetKpi, ProjetPlanItem, ProjetWithPlan, ZonePerimetre } from "@/types/projet";
+import {
+  MAROC_REGIONS,
+  provincesForRegion,
+  ZONE_PERIMETRES,
+  formatZone,
+  activityStatusLabel,
+} from "@/types/projet";
 import { cn } from "@/lib/utils";
 
 const EMPTY_PLAN_ITEM: ProjetPlanItem = {
@@ -71,6 +88,13 @@ const EMPTY_PLAN_ITEM: ProjetPlanItem = {
   date_fin: null,
   livrable: "",
   commentaire: "",
+  statut: "non_entamee",
+  taux_avancement: 0,
+  indicateurs: "",
+  sources_verification: "",
+  documents: [],
+  pending_files: [],
+  kpis: [],
 };
 
 const EMPTY_KPI: ProjetKpi = {
@@ -104,6 +128,156 @@ function SectionHeading({
   );
 }
 
+function displayAxe(axe: string | undefined) {
+  if (!axe || axe.startsWith("__new_axe_")) return "";
+  return axe;
+}
+
+function isBlankPlanItem(item: ProjetPlanItem): boolean {
+  const hasKpi = (item.kpis ?? []).some(
+    (kpi) => kpi.nom.trim() || kpi.description.trim() || kpi.objectif.trim()
+  );
+  return (
+    !displayAxe(item.axe).trim() &&
+    !item.tache.trim() &&
+    !item.livrable.trim() &&
+    !item.commentaire.trim() &&
+    !item.responsable_id &&
+    !(item.contributeur_ids?.length) &&
+    !hasKpi
+  );
+}
+
+function unassignedKpis(proj: ProjetWithPlan) {
+  const stepIds = new Set(proj.plan_items.map((item) => item.id).filter(Boolean));
+  return proj.kpis.filter((kpi) => !kpi.plan_item_id || !stepIds.has(kpi.plan_item_id));
+}
+
+function KpiEditorTable({
+  kpis,
+  onChange,
+  onRemove,
+}: {
+  kpis: ProjetKpi[];
+  onChange: (idx: number, field: keyof ProjetKpi, value: string) => void;
+  onRemove: (idx: number) => void;
+}) {
+  return (
+    <div className="overflow-x-auto">
+      <Table className="w-full min-w-[960px]">
+        <TableHeader>
+          <TableRow>
+            <TableHead className="px-3 py-3">Name</TableHead>
+            <TableHead className="px-3 py-3">Description</TableHead>
+            <TableHead className="px-3 py-3">Objectif</TableHead>
+            <TableHead className="px-3 py-3">Résultat escompté</TableHead>
+            <TableHead className="px-3 py-3">Mesure</TableHead>
+            <TableHead className="px-3 py-3">Fréquence</TableHead>
+            <TableHead className="w-12 px-2 py-3" />
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {kpis.map((kpi, idx) => (
+            <TableRow key={kpi.id ?? idx}>
+              <TableCell className="px-3 py-2">
+                <Input
+                  value={kpi.nom}
+                  onChange={(e) => onChange(idx, "nom", e.target.value)}
+                  placeholder="Name"
+                  className="h-9"
+                />
+              </TableCell>
+              <TableCell className="px-3 py-2">
+                <Input
+                  value={kpi.description}
+                  onChange={(e) => onChange(idx, "description", e.target.value)}
+                  placeholder="Description"
+                  className="h-9"
+                />
+              </TableCell>
+              <TableCell className="px-3 py-2">
+                <Input
+                  value={kpi.objectif}
+                  onChange={(e) => onChange(idx, "objectif", e.target.value)}
+                  placeholder="Objectif"
+                  className="h-9"
+                />
+              </TableCell>
+              <TableCell className="px-3 py-2">
+                <Input
+                  value={kpi.resultat_escompte}
+                  onChange={(e) => onChange(idx, "resultat_escompte", e.target.value)}
+                  placeholder="Résultat escompté"
+                  className="h-9"
+                />
+              </TableCell>
+              <TableCell className="px-3 py-2">
+                <Input
+                  value={kpi.mesure}
+                  onChange={(e) => onChange(idx, "mesure", e.target.value)}
+                  placeholder="Mesure"
+                  className="h-9"
+                />
+              </TableCell>
+              <TableCell className="px-3 py-2">
+                <Input
+                  value={kpi.frequence}
+                  onChange={(e) => onChange(idx, "frequence", e.target.value)}
+                  placeholder="Mensuel…"
+                  className="h-9"
+                />
+              </TableCell>
+              <TableCell className="px-2 py-2">
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  className="h-8 w-8"
+                  onClick={() => onRemove(idx)}
+                  title="Supprimer"
+                >
+                  <Trash2 className="h-4 w-4 text-destructive" />
+                </Button>
+              </TableCell>
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
+    </div>
+  );
+}
+
+function KpiReadTable({ kpis }: { kpis: ProjetKpi[] }) {
+  return (
+    <div className="overflow-x-auto rounded-md border">
+      <Table>
+        <TableHeader>
+          <TableRow>
+            <TableHead>Name</TableHead>
+            <TableHead>Description</TableHead>
+            <TableHead>Objectif</TableHead>
+            <TableHead>Résultat escompté</TableHead>
+            <TableHead>Mesure</TableHead>
+            <TableHead>Fréquence</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {kpis.map((kpi, i) => (
+            <TableRow key={kpi.id ?? i}>
+              <TableCell>{kpi.nom || "—"}</TableCell>
+              <TableCell>{kpi.description || "—"}</TableCell>
+              <TableCell>{kpi.objectif || "—"}</TableCell>
+              <TableCell>{kpi.resultat_escompte || "—"}</TableCell>
+              <TableCell>{kpi.mesure || "—"}</TableCell>
+              <TableCell>{kpi.frequence || "—"}</TableCell>
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
+    </div>
+  );
+}
+
 function MetaCard({
   icon: Icon,
   label,
@@ -126,12 +300,19 @@ function MetaCard({
 
 export default function GestionProjetPage() {
   const { projets, loading, createProjet, updateProjet, deleteProjet } = useProjets();
+  const { personnel } = usePersonnel();
   const [activeTab, setActiveTab] = useState("nouveau");
   const [editingId, setEditingId] = useState<string | null>(null);
   const [nom, setNom] = useState("");
   const [description, setDescription] = useState("");
+  const [zonePerimetre, setZonePerimetre] = useState<ZonePerimetre | "">("");
+  const [zoneLibre, setZoneLibre] = useState("");
   const [zoneRegion, setZoneRegion] = useState("");
   const [zoneProvince, setZoneProvince] = useState("");
+  const [cadreLogique, setCadreLogique] = useState("");
+  const [chargeProjetId, setChargeProjetId] = useState("");
+  const [responsableFinancierId, setResponsableFinancierId] = useState("");
+  const [chargeCommunicationId, setChargeCommunicationId] = useState("");
   const [budget, setBudget] = useState("");
   const [bailleurs, setBailleurs] = useState<string[]>([""]);
   const [projetDateDebut, setProjetDateDebut] = useState<string | null>(null);
@@ -139,17 +320,79 @@ export default function GestionProjetPage() {
   const [documentFiles, setDocumentFiles] = useState<File[]>([]);
   const [existingDocuments, setExistingDocuments] = useState<ProjetWithPlan["documents"]>([]);
   const docsInputRef = useRef<HTMLInputElement>(null);
-  const [planItems, setPlanItems] = useState<ProjetPlanItem[]>([{ ...EMPTY_PLAN_ITEM }]);
-  const [kpis, setKpis] = useState<ProjetKpi[]>([{ ...EMPTY_KPI }]);
+  const [planItems, setPlanItems] = useState<ProjetPlanItem[]>([{ ...EMPTY_PLAN_ITEM, kpis: [] }]);
+  const [looseKpis, setLooseKpis] = useState<ProjetKpi[]>([]);
   const [personnelPicker, setPersonnelPicker] = useState<PersonnelPicker>(null);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [planSections, setPlanSections] = useState<string[]>(["plan"]);
+
+  const descriptionGaps = missingDescriptionSectionFields({
+    description,
+    cadreLogique,
+    zonePerimetre,
+    zoneLibre,
+  });
+  const descriptionReady = descriptionGaps.length === 0;
+  const descriptionHint = descriptionSectionHint(descriptionGaps);
+  const planBrief = useMemo<PlanificationBrief>(
+    () => ({
+      nom: nom.trim(),
+      description: description.trim(),
+      cadreLogique: cadreLogique.trim(),
+      zone: formatZone({
+        zone_perimetre: zonePerimetre || null,
+        zone_libre: zoneLibre,
+        zone_region: zoneRegion,
+        zone_province: zoneProvince,
+      }),
+      budget: budget.trim(),
+      periode:
+        projetDateDebut && projetDateFin
+          ? `${projetDateDebut} → ${projetDateFin}`
+          : projetDateDebut || projetDateFin || "",
+      bailleurs: bailleurs.map((item) => item.trim()).filter(Boolean).join(", "),
+    }),
+    [
+      nom,
+      description,
+      cadreLogique,
+      zonePerimetre,
+      zoneLibre,
+      zoneRegion,
+      zoneProvince,
+      budget,
+      projetDateDebut,
+      projetDateFin,
+      bailleurs,
+    ]
+  );
+
+  const applyGeneratedPlan = (actions: ProjetPlanItem[], extraKpis: ProjetKpi[]) => {
+    if (actions.length > 0) {
+      setPlanItems((prev) => [...prev.filter((item) => !isBlankPlanItem(item)), ...actions]);
+    }
+    if (extraKpis.length > 0) {
+      setLooseKpis((prev) => [
+        ...prev.filter((kpi) => kpi.nom.trim() || kpi.description.trim() || kpi.objectif.trim()),
+        ...extraKpis,
+      ]);
+    }
+    const hasStepKpis = actions.some((action) => (action.kpis ?? []).length > 0);
+    setPlanSections((prev) => {
+      const next = new Set(prev);
+      if (actions.length > 0) next.add("plan");
+      if (hasStepKpis || extraKpis.length > 0) next.add("kpi");
+      return [...next];
+    });
+  };
 
   const addAxe = () => {
     setPlanItems((prev) => [
       ...prev,
       {
         ...EMPTY_PLAN_ITEM,
+        kpis: [],
         axe: `__new_axe_${Date.now()}__`,
       },
     ]);
@@ -168,6 +411,7 @@ export default function GestionProjetPage() {
     }
     const newItem: ProjetPlanItem = {
       ...EMPTY_PLAN_ITEM,
+      kpis: [],
       axe: axeToUse || "",
     };
     setPlanItems((prev) => [...prev.slice(0, idx + 1), newItem, ...prev.slice(idx + 1)]);
@@ -250,8 +494,45 @@ export default function GestionProjetPage() {
     setPersonnelPicker(null);
   };
 
-  const updateKpi = (idx: number, field: keyof ProjetKpi, value: string) => {
-    setKpis((prev) => {
+  const updateStepKpi = (
+    stepIdx: number,
+    kpiIdx: number,
+    field: keyof ProjetKpi,
+    value: string
+  ) => {
+    setPlanItems((prev) => {
+      const next = [...prev];
+      const kpis = [...(next[stepIdx].kpis ?? [])];
+      kpis[kpiIdx] = { ...kpis[kpiIdx], [field]: value };
+      next[stepIdx] = { ...next[stepIdx], kpis };
+      return next;
+    });
+  };
+
+  const addStepKpi = (stepIdx: number) => {
+    setPlanItems((prev) => {
+      const next = [...prev];
+      next[stepIdx] = {
+        ...next[stepIdx],
+        kpis: [...(next[stepIdx].kpis ?? []), { ...EMPTY_KPI }],
+      };
+      return next;
+    });
+  };
+
+  const removeStepKpi = (stepIdx: number, kpiIdx: number) => {
+    setPlanItems((prev) => {
+      const next = [...prev];
+      next[stepIdx] = {
+        ...next[stepIdx],
+        kpis: (next[stepIdx].kpis ?? []).filter((_, i) => i !== kpiIdx),
+      };
+      return next;
+    });
+  };
+
+  const updateLooseKpi = (idx: number, field: keyof ProjetKpi, value: string) => {
+    setLooseKpis((prev) => {
       const next = [...prev];
       next[idx] = { ...next[idx], [field]: value };
       return next;
@@ -262,16 +543,22 @@ export default function GestionProjetPage() {
     setEditingId(null);
     setNom("");
     setDescription("");
+    setZonePerimetre("");
+    setZoneLibre("");
     setZoneRegion("");
     setZoneProvince("");
+    setCadreLogique("");
+    setChargeProjetId("");
+    setResponsableFinancierId("");
+    setChargeCommunicationId("");
     setBudget("");
     setBailleurs([""]);
     setProjetDateDebut(null);
     setProjetDateFin(null);
     setDocumentFiles([]);
     setExistingDocuments([]);
-    setPlanItems([{ ...EMPTY_PLAN_ITEM }]);
-    setKpis([{ ...EMPTY_KPI }]);
+    setPlanItems([{ ...EMPTY_PLAN_ITEM, kpis: [] }]);
+    setLooseKpis([]);
     setSaveError(null);
   };
 
@@ -279,8 +566,14 @@ export default function GestionProjetPage() {
     setEditingId(proj.id);
     setNom(proj.nom);
     setDescription(proj.description ?? "");
+    setZonePerimetre(proj.zone_perimetre ?? (proj.zone_region ? "regions" : ""));
+    setZoneLibre(proj.zone_libre ?? "");
     setZoneRegion(proj.zone_region ?? "");
     setZoneProvince(proj.zone_province ?? "");
+    setCadreLogique(proj.cadre_logique ?? "");
+    setChargeProjetId(proj.charge_projet_id ?? "");
+    setResponsableFinancierId(proj.responsable_financier_id ?? "");
+    setChargeCommunicationId(proj.charge_communication_id ?? "");
     setBudget(proj.budget != null ? String(proj.budget) : "");
     setBailleurs(proj.bailleurs_de_fonds?.length ? [...proj.bailleurs_de_fonds] : [""]);
     setProjetDateDebut(proj.date_debut);
@@ -293,10 +586,16 @@ export default function GestionProjetPage() {
             ...item,
             contributeur_ids: item.contributeur_ids ?? [],
             contributeur_names: item.contributeur_names ?? [],
+            kpis: (item.kpis ?? []).map((k) => ({ ...k })),
           }))
-        : [{ ...EMPTY_PLAN_ITEM }]
+        : [{ ...EMPTY_PLAN_ITEM, kpis: [] }]
     );
-    setKpis(proj.kpis.length > 0 ? proj.kpis.map((k) => ({ ...k })) : [{ ...EMPTY_KPI }]);
+    const stepIds = new Set(proj.plan_items.map((item) => item.id).filter(Boolean));
+    setLooseKpis(
+      proj.kpis
+        .filter((k) => !k.plan_item_id || !stepIds.has(k.plan_item_id))
+        .map((k) => ({ ...k }))
+    );
     setSaveError(null);
     setActiveTab("nouveau");
   };
@@ -313,14 +612,20 @@ export default function GestionProjetPage() {
     return {
       nom: nom.trim(),
       description: description || null,
-      zone_region: zoneRegion || null,
-      zone_province: zoneProvince.trim() || null,
+      zone_perimetre: zonePerimetre || null,
+      zone_libre: zoneLibre.trim() || null,
+      zone_region: zonePerimetre === "regions" ? zoneRegion || null : null,
+      zone_province: zonePerimetre === "regions" ? zoneProvince.trim() || null : null,
+      cadre_logique: cadreLogique.trim() || null,
+      charge_projet_id: chargeProjetId || null,
+      responsable_financier_id: responsableFinancierId || null,
+      charge_communication_id: chargeCommunicationId || null,
       budget: budgetNum !== null && Number.isFinite(budgetNum) ? budgetNum : null,
       date_debut: projetDateDebut,
       date_fin: projetDateFin,
       bailleurs_de_fonds: bailleurs,
       planItems: cleanedItems,
-      kpis,
+      kpis: looseKpis,
       documentFiles,
     };
   };
@@ -395,7 +700,10 @@ export default function GestionProjetPage() {
 
               <div className="space-y-4 rounded-lg border border-border p-4">
                 <div className="space-y-2">
-                  <Label htmlFor="description">Description</Label>
+                  <div className="flex items-center justify-between gap-2">
+                    <Label htmlFor="description">Description</Label>
+                    <AiDescriptionAssist value={description} onChange={setDescription} />
+                  </div>
                   <Textarea
                     id="description"
                     value={description}
@@ -452,10 +760,85 @@ export default function GestionProjetPage() {
                   </div>
                 </div>
 
+                <div className="space-y-3 rounded-lg border border-border p-4">
+                  <p className="text-sm font-medium">Équipe du projet</p>
+                  <div className="grid gap-4 sm:grid-cols-3">
+                    {(
+                      [
+                        ["Chargé(e) de projet", chargeProjetId, setChargeProjetId],
+                        ["Responsable financier", responsableFinancierId, setResponsableFinancierId],
+                        ["Chargé(e) de communication", chargeCommunicationId, setChargeCommunicationId],
+                      ] as const
+                    ).map(([label, value, setValue]) => (
+                      <div key={label} className="space-y-2">
+                        <Label>{label}</Label>
+                        <Select value={value || "__none__"} onValueChange={(v) => setValue(v === "__none__" ? "" : v)}>
+                          <SelectTrigger>
+                            <SelectValue placeholder="Choisir" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="__none__">—</SelectItem>
+                            {personnel.map((p) => (
+                              <SelectItem key={p.id} value={p.id}>
+                                {p.full_name}
+                                {p.position ? ` · ${p.position}` : ""}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="space-y-2">
+                  <Label htmlFor="cadre-logique">Cadre logique</Label>
+                  <Textarea
+                    id="cadre-logique"
+                    value={cadreLogique}
+                    onChange={(e) => setCadreLogique(e.target.value)}
+                    rows={4}
+                    placeholder="Objectifs, résultats, hypothèses…"
+                  />
+                </div>
+
+                <div className="space-y-3">
+                  <div className="space-y-2">
+                    <Label>Zone d&apos;intervention</Label>
+                    <Select
+                      value={zonePerimetre || "__none__"}
+                      onValueChange={(v) => setZonePerimetre(v === "__none__" ? "" : (v as ZonePerimetre))}
+                    >
+                      <SelectTrigger>
+                        <SelectValue placeholder="Choisir un périmètre" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="__none__">—</SelectItem>
+                        {ZONE_PERIMETRES.map((z) => (
+                          <SelectItem key={z.value} value={z.value}>
+                            {z.label}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="zone-libre">Précision de la zone</Label>
+                    <Textarea
+                      id="zone-libre"
+                      value={zoneLibre}
+                      onChange={(e) => setZoneLibre(e.target.value)}
+                      rows={2}
+                      placeholder="Ex. Maroc, International, Tanger et Casablanca, ou toute autre formulation"
+                    />
+                  </div>
+                </div>
+
+                {zonePerimetre === "regions" && (
                 <div className="grid gap-4 sm:grid-cols-2">
                   <div className="space-y-2">
                     <Label>
-                      Zone d&apos;intervention — Région{" "}
+                      Région{" "}
                       <span className="text-muted-foreground font-normal">(optionnel)</span>
                     </Label>
                     <Select
@@ -507,6 +890,7 @@ export default function GestionProjetPage() {
                     </Select>
                   </div>
                 </div>
+                )}
 
                 <div className="grid gap-4 sm:grid-cols-2">
                   <div className="space-y-2">
@@ -609,9 +993,31 @@ export default function GestionProjetPage() {
                 </div>
               </div>
 
-              <Accordion type="multiple" defaultValue={["plan"]} className="space-y-3">
+              <AiPlanificationAssist
+                brief={planBrief}
+                ready={descriptionReady}
+                onApply={applyGeneratedPlan}
+              >
+                {({ open, ready }) => (
+                  <>
+              <Accordion
+                type="multiple"
+                value={planSections}
+                onValueChange={setPlanSections}
+                className="space-y-3"
+              >
                 <AccordionItem value="plan" className="border rounded-lg px-4">
-                  <AccordionTrigger>Plan d&apos;action</AccordionTrigger>
+                  <AccordionTrigger
+                    aside={
+                      <PlanificationAiButton
+                        onClick={open}
+                        disabled={!ready}
+                        title={descriptionHint}
+                      />
+                    }
+                  >
+                    Plan d&apos;action
+                  </AccordionTrigger>
                   <AccordionContent>
                     <div className="border rounded-lg overflow-x-auto">
                       <Table className="table-fixed w-full min-w-[1080px]">
@@ -806,109 +1212,86 @@ export default function GestionProjetPage() {
                 </AccordionItem>
 
                 <AccordionItem value="kpi" className="border rounded-lg px-4">
-                  <AccordionTrigger>KPI</AccordionTrigger>
+                  <AccordionTrigger
+                    aside={
+                      <PlanificationAiButton
+                        onClick={open}
+                        disabled={!ready}
+                        title={descriptionHint}
+                      />
+                    }
+                  >
+                    KPI
+                  </AccordionTrigger>
                   <AccordionContent>
-                    <div className="border rounded-lg overflow-x-auto">
-                      <Table className="w-full min-w-[960px]">
-                        <TableHeader>
-                          <TableRow>
-                            <TableHead className="px-3 py-3">Name</TableHead>
-                            <TableHead className="px-3 py-3">Description</TableHead>
-                            <TableHead className="px-3 py-3">Objectif</TableHead>
-                            <TableHead className="px-3 py-3">Résultat escompté</TableHead>
-                            <TableHead className="px-3 py-3">Mesure</TableHead>
-                            <TableHead className="px-3 py-3">Fréquence</TableHead>
-                            <TableHead className="w-12 px-2 py-3" />
-                          </TableRow>
-                        </TableHeader>
-                        <TableBody>
-                          {kpis.map((kpi, idx) => (
-                            <TableRow key={idx}>
-                              <TableCell className="px-3 py-2">
-                                <Input
-                                  value={kpi.nom}
-                                  onChange={(e) => updateKpi(idx, "nom", e.target.value)}
-                                  placeholder="Name"
-                                  className="h-9"
-                                />
-                              </TableCell>
-                              <TableCell className="px-3 py-2">
-                                <Input
-                                  value={kpi.description}
-                                  onChange={(e) => updateKpi(idx, "description", e.target.value)}
-                                  placeholder="Description"
-                                  className="h-9"
-                                />
-                              </TableCell>
-                              <TableCell className="px-3 py-2">
-                                <Input
-                                  value={kpi.objectif}
-                                  onChange={(e) => updateKpi(idx, "objectif", e.target.value)}
-                                  placeholder="Objectif"
-                                  className="h-9"
-                                />
-                              </TableCell>
-                              <TableCell className="px-3 py-2">
-                                <Input
-                                  value={kpi.resultat_escompte}
-                                  onChange={(e) =>
-                                    updateKpi(idx, "resultat_escompte", e.target.value)
-                                  }
-                                  placeholder="Résultat escompté"
-                                  className="h-9"
-                                />
-                              </TableCell>
-                              <TableCell className="px-3 py-2">
-                                <Input
-                                  value={kpi.mesure}
-                                  onChange={(e) => updateKpi(idx, "mesure", e.target.value)}
-                                  placeholder="Mesure"
-                                  className="h-9"
-                                />
-                              </TableCell>
-                              <TableCell className="px-3 py-2">
-                                <Input
-                                  value={kpi.frequence}
-                                  onChange={(e) => updateKpi(idx, "frequence", e.target.value)}
-                                  placeholder="Mensuel…"
-                                  className="h-9"
-                                />
-                              </TableCell>
-                              <TableCell className="px-2 py-2">
-                                <div className="flex gap-1">
-                                  <Button
-                                    type="button"
-                                    variant="ghost"
-                                    size="icon"
-                                    className="h-8 w-8"
-                                    onClick={() => setKpis((prev) => [...prev, { ...EMPTY_KPI }])}
-                                    title="Ajouter un KPI"
-                                  >
-                                    <Plus className="h-4 w-4" />
-                                  </Button>
-                                  <Button
-                                    type="button"
-                                    variant="ghost"
-                                    size="icon"
-                                    className="h-8 w-8"
-                                    disabled={kpis.length === 1}
-                                    onClick={() =>
-                                      setKpis((prev) => prev.filter((_, i) => i !== idx))
-                                    }
-                                    title="Supprimer"
-                                  >
-                                    <Trash2 className="h-4 w-4 text-destructive" />
-                                  </Button>
-                                </div>
-                              </TableCell>
-                            </TableRow>
-                          ))}
-                        </TableBody>
-                      </Table>
+                    <div className="space-y-4">
+                      <p className="text-sm text-muted-foreground">
+                        Les étapes du plan d&apos;action sont listées ci-dessous. Chaque étape peut
+                        avoir plusieurs KPI.
+                      </p>
+                      {planItems.map((item, stepIdx) => {
+                        const axe = displayAxe(item.axe);
+                        const stepKpis = item.kpis ?? [];
+                        return (
+                          <div key={item.id ?? stepIdx} className="overflow-hidden rounded-lg border">
+                            <div className="flex flex-wrap items-start justify-between gap-3 border-b bg-muted/40 px-4 py-3">
+                              <div className="min-w-0">
+                                <p className="text-sm font-semibold">Étape {stepIdx + 1}</p>
+                                <p className="text-xs text-muted-foreground">
+                                  Axe : {axe.trim() || "—"} · Tâche : {item.tache?.trim() || "—"}
+                                </p>
+                              </div>
+                              <Button
+                                type="button"
+                                variant="outline"
+                                size="sm"
+                                className="gap-1.5"
+                                onClick={() => addStepKpi(stepIdx)}
+                              >
+                                <Plus className="h-4 w-4" />
+                                Ajouter un KPI
+                              </Button>
+                            </div>
+                            {stepKpis.length > 0 ? (
+                              <KpiEditorTable
+                                kpis={stepKpis}
+                                onChange={(kpiIdx, field, value) =>
+                                  updateStepKpi(stepIdx, kpiIdx, field, value)
+                                }
+                                onRemove={(kpiIdx) => removeStepKpi(stepIdx, kpiIdx)}
+                              />
+                            ) : (
+                              <p className="px-4 py-3 text-sm text-muted-foreground">
+                                Aucun KPI pour cette étape.
+                              </p>
+                            )}
+                          </div>
+                        );
+                      })}
+                      {looseKpis.length > 0 && (
+                        <div className="overflow-hidden rounded-lg border">
+                          <div className="border-b bg-muted/40 px-4 py-3">
+                            <p className="text-sm font-semibold">KPI sans étape</p>
+                            <p className="text-xs text-muted-foreground">
+                              Ces KPI ne sont rattachés à aucune étape du plan.
+                            </p>
+                          </div>
+                          <KpiEditorTable
+                            kpis={looseKpis}
+                            onChange={updateLooseKpi}
+                            onRemove={(idx) =>
+                              setLooseKpis((prev) => prev.filter((_, i) => i !== idx))
+                            }
+                          />
+                        </div>
+                      )}
                     </div>
                   </AccordionContent>
                 </AccordionItem>
               </Accordion>
+                  </>
+                )}
+              </AiPlanificationAssist>
 
               {saveError && <p className="text-sm text-destructive">{saveError}</p>}
               <div className="flex flex-wrap gap-2">
@@ -986,6 +1369,17 @@ export default function GestionProjetPage() {
                   </div>
                   <AccordionContent className="pb-4">
                     <div className="space-y-6 border-t border-border pt-4">
+                      <section className="grid gap-3 sm:grid-cols-2">
+                        <MetaCard icon={UserPlus} label="Chargé(e) de projet" value={proj.charge_projet_name || "—"} />
+                        <MetaCard icon={UserPlus} label="Responsable financier" value={proj.responsable_financier_name || "—"} />
+                        <MetaCard icon={UserPlus} label="Chargé(e) de communication" value={proj.charge_communication_name || "—"} />
+                      </section>
+                      <section className="space-y-2">
+                        <SectionHeading icon={Target}>Cadre logique</SectionHeading>
+                        <p className="whitespace-pre-wrap text-sm text-muted-foreground">
+                          {proj.cadre_logique?.trim() || "—"}
+                        </p>
+                      </section>
                       <section className="space-y-2">
                         <SectionHeading icon={AlignLeft}>Description</SectionHeading>
                         <p className="whitespace-pre-wrap text-sm text-muted-foreground">
@@ -997,10 +1391,7 @@ export default function GestionProjetPage() {
                         <MetaCard
                           icon={MapPin}
                           label="Zone d'intervention"
-                          value={
-                            [proj.zone_region, proj.zone_province].filter(Boolean).join(" — ") ||
-                            "—"
-                          }
+                          value={formatZone(proj)}
                         />
                         <MetaCard
                           icon={Wallet}
@@ -1067,6 +1458,8 @@ export default function GestionProjetPage() {
                                   <TableHead>Contributeur</TableHead>
                                   <TableHead>Durée</TableHead>
                                   <TableHead>Livrable</TableHead>
+                                  <TableHead>Statut</TableHead>
+                                  <TableHead>Avancement</TableHead>
                                   <TableHead>Commentaire</TableHead>
                                 </TableRow>
                               </TableHeader>
@@ -1087,6 +1480,8 @@ export default function GestionProjetPage() {
                                         : "—"}
                                     </TableCell>
                                     <TableCell>{item.livrable || "—"}</TableCell>
+                                    <TableCell>{activityStatusLabel(item.statut)}</TableCell>
+                                    <TableCell>{Math.min(100, Math.max(0, Math.round(item.taux_avancement ?? 0)))} %</TableCell>
                                     <TableCell>{item.commentaire || "—"}</TableCell>
                                   </TableRow>
                                 ))}
@@ -1105,37 +1500,31 @@ export default function GestionProjetPage() {
                         </div>
                       </section>
 
-                      <section className="space-y-2">
+                      <section className="space-y-3">
                         <SectionHeading icon={Target}>KPI</SectionHeading>
-                        {proj.kpis.length > 0 ? (
-                          <div className="overflow-x-auto rounded-md border">
-                            <Table>
-                              <TableHeader>
-                                <TableRow>
-                                  <TableHead>Name</TableHead>
-                                  <TableHead>Description</TableHead>
-                                  <TableHead>Objectif</TableHead>
-                                  <TableHead>Résultat escompté</TableHead>
-                                  <TableHead>Mesure</TableHead>
-                                  <TableHead>Fréquence</TableHead>
-                                </TableRow>
-                              </TableHeader>
-                              <TableBody>
-                                {proj.kpis.map((kpi, i) => (
-                                  <TableRow key={kpi.id ?? i}>
-                                    <TableCell>{kpi.nom || "—"}</TableCell>
-                                    <TableCell>{kpi.description || "—"}</TableCell>
-                                    <TableCell>{kpi.objectif || "—"}</TableCell>
-                                    <TableCell>{kpi.resultat_escompte || "—"}</TableCell>
-                                    <TableCell>{kpi.mesure || "—"}</TableCell>
-                                    <TableCell>{kpi.frequence || "—"}</TableCell>
-                                  </TableRow>
-                                ))}
-                              </TableBody>
-                            </Table>
-                          </div>
+                        {proj.plan_items.length === 0 ? (
+                          <p className="text-sm text-muted-foreground">Aucune étape.</p>
                         ) : (
-                          <p className="text-sm text-muted-foreground">Aucun KPI.</p>
+                          proj.plan_items.map((item, i) => (
+                            <div key={item.id ?? i} className="space-y-2">
+                              <p className="text-sm font-medium">
+                                Étape {i + 1}
+                                {displayAxe(item.axe) ? ` · ${displayAxe(item.axe)}` : ""}
+                                {item.tache?.trim() ? ` — ${item.tache}` : ""}
+                              </p>
+                              {(item.kpis ?? []).length > 0 ? (
+                                <KpiReadTable kpis={item.kpis ?? []} />
+                              ) : (
+                                <p className="text-sm text-muted-foreground">Aucun KPI.</p>
+                              )}
+                            </div>
+                          ))
+                        )}
+                        {unassignedKpis(proj).length > 0 && (
+                          <div className="space-y-2">
+                            <p className="text-sm font-medium">KPI sans étape</p>
+                            <KpiReadTable kpis={unassignedKpis(proj)} />
+                          </div>
                         )}
                       </section>
                     </div>

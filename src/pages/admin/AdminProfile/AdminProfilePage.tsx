@@ -23,6 +23,7 @@ import {
 } from "@/lib/adminProfileApi";
 import { toast } from "sonner";
 import { ProfilePreview } from "./ProfilePreview";
+import AccountSettingsCard from "@/components/account/AccountSettingsCard";
 
 const emptyOrg = (): AdminOrgProfileInput => ({
   organization_name: null,
@@ -168,6 +169,7 @@ export default function AdminProfilePage() {
 
   return (
     <div className="p-6 md:p-8 max-w-4xl mx-auto space-y-8">
+      <AccountSettingsCard note="Compte Admin : le rôle et l'e-mail de connexion sont ceux du compte utilisateur. La fiche organisation plus bas est une fiche de structure. Son e-mail de contact peut être différent et ne sert pas à se connecter." />
       <div className="flex items-center gap-3">
         <div className="rounded-xl bg-primary/10 p-2">
           <Building2 className="h-7 w-7 text-primary" />
@@ -210,7 +212,7 @@ export default function AdminProfilePage() {
               />
             </div>
             <div className="space-y-2">
-              <Label htmlFor="org-email">Email</Label>
+              <Label htmlFor="org-email">Email de contact de l&apos;organisation</Label>
               <Input
                 id="org-email"
                 type="email"

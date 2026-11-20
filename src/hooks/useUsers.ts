@@ -23,6 +23,7 @@ async function adminUpdateProfile(input: {
   role: UserRole;
   phone: string | null;
   address: string | null;
+  email?: string | null;
 }): Promise<Profile> {
   const { data, error } = await supabase.rpc("admin_update_profile", {
     p_user_id: input.user_id,
@@ -32,6 +33,17 @@ async function adminUpdateProfile(input: {
     p_address: input.address,
   });
   if (error) throw error;
+
+  const nextEmail = input.email?.trim().toLowerCase();
+  if (nextEmail) {
+    const { error: emailError } = await supabase.rpc("set_account_email", {
+      p_user_id: input.user_id,
+      p_email: nextEmail,
+      p_full_name: input.full_name,
+    });
+    if (emailError) throw emailError;
+  }
+
   return (data ?? {}) as Profile;
 }
 
@@ -96,6 +108,19 @@ export function useUsers() {
 
   const deleteUserMutation = useMutation({
     mutationFn: async (userId: string) => {
+      const { error: rpcError } = await supabase.rpc("delete_platform_user", {
+        p_user_id: userId,
+      });
+      if (!rpcError) return { user_id: userId };
+
+      const rpcMessage = [rpcError.message, rpcError.details, rpcError.hint]
+        .filter((part) => typeof part === "string" && part.trim())
+        .join(" — ");
+      const functionMissing = /delete_platform_user|PGRST202|schema cache/i.test(rpcMessage);
+      if (!functionMissing) {
+        throw new Error(rpcMessage || "Erreur lors de la suppression");
+      }
+
       const {
         data: { session },
         error: sessionError,

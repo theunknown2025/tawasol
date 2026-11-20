@@ -3,7 +3,7 @@ import { Link, useNavigate, useLocation } from "react-router-dom";
 import { Mail, Lock, ArrowRight } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import { usePublicLpHeader } from "@/hooks/usePublicLpHeader";
-import { getDashboardPath } from "@/lib/supabase";
+import { getDashboardPath, supabase } from "@/lib/supabase";
 
 export default function AuthPage() {
   const { user, profile, loading, signIn, signOut } = useAuth();
@@ -13,6 +13,8 @@ export default function AuthPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [mode, setMode] = useState<"login" | "forgot">("login");
   const [submitting, setSubmitting] = useState(false);
 
   const logoUrl = headerContent?.logoUrl?.trim() ?? "";
@@ -35,6 +37,27 @@ export default function AuthPage() {
     }
     navigate(getDashboardPath(profile.role), { replace: true });
   }, [user, profile, navigate, signOut]);
+
+  const handleForgot = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError(null);
+    setNotice(null);
+    setSubmitting(true);
+    try {
+      const { error: resetError } = await supabase.auth.resetPasswordForEmail(email.trim(), {
+        redirectTo: `${window.location.origin}/auth/reinitialiser`,
+      });
+      if (resetError) {
+        setError(resetError.message);
+        return;
+      }
+      setNotice(
+        "Si un compte existe avec cette adresse, un lien de réinitialisation vient d'être envoyé. Cette procédure fonctionne aussi pour le Super Admin : gardez l'e-mail du compte accessible, et prévoyez un second Super Admin pour éviter un blocage."
+      );
+    } finally {
+      setSubmitting(false);
+    }
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -151,10 +174,15 @@ export default function AuthPage() {
             </div>
           </div>
 
-          <form onSubmit={handleSubmit} className="space-y-5">
+          <form onSubmit={mode === "forgot" ? handleForgot : handleSubmit} className="space-y-5">
             {error && (
               <div className="p-3 rounded-lg bg-destructive/10 text-destructive text-sm">
                 {error}
+              </div>
+            )}
+            {notice && (
+              <div className="p-3 rounded-lg bg-emerald-500/10 text-emerald-700 text-sm">
+                {notice}
               </div>
             )}
             <div className="relative">
@@ -169,27 +197,59 @@ export default function AuthPage() {
                 className="w-full pl-10 pr-4 py-3 rounded-xl border border-border bg-card text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/50 transition"
               />
             </div>
-            <div className="relative">
-              <Lock size={18} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
-              <input
-                type="password"
-                placeholder="Mot de passe"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                required
-                autoComplete="current-password"
-                className="w-full pl-10 pr-4 py-3 rounded-xl border border-border bg-card text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/50 transition"
-              />
-            </div>
+            {mode === "login" && (
+              <div className="relative">
+                <Lock size={18} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
+                <input
+                  type="password"
+                  placeholder="Mot de passe"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  required
+                  autoComplete="current-password"
+                  className="w-full pl-10 pr-4 py-3 rounded-xl border border-border bg-card text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/50 transition"
+                />
+              </div>
+            )}
+
+            {mode === "login" && (
+              <button
+                type="button"
+                className="text-sm text-primary underline"
+                onClick={() => {
+                  setMode("forgot");
+                  setError(null);
+                  setNotice(null);
+                }}
+              >
+                Mot de passe oublié ?
+              </button>
+            )}
 
             <button
               type="submit"
               disabled={submitting}
               className="w-full flex items-center justify-center gap-2 py-3 rounded-xl bg-primary text-primary-foreground font-semibold hover:opacity-90 transition shadow-lg shadow-primary/25 disabled:opacity-50 disabled:cursor-not-allowed"
             >
-              {submitting ? "Connexion..." : "Se connecter"}
+              {submitting
+                ? "Envoi..."
+                : mode === "forgot"
+                  ? "Envoyer le lien de réinitialisation"
+                  : "Se connecter"}
               <ArrowRight size={18} />
             </button>
+            {mode === "forgot" && (
+              <button
+                type="button"
+                className="text-sm text-muted-foreground underline"
+                onClick={() => {
+                  setMode("login");
+                  setError(null);
+                }}
+              >
+                Retour à la connexion
+              </button>
+            )}
           </form>
         </div>
       </div>

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { format } from "date-fns";
 import { fr } from "date-fns/locale";
 import { LayoutDashboard } from "lucide-react";
@@ -12,14 +12,18 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
+import { Input } from "@/components/ui/input";
+import { Progress } from "@/components/ui/progress";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { useProjets } from "@/hooks/useProjets";
+import { kpiTarget } from "@/lib/pmoAvancement";
 import { getPmoDeadlineTone, pmoToneClasses } from "@/lib/pmoUtils";
 import { fetchDocumentsByPlanItemIds } from "@/lib/pmoPlanDocumentsApi";
 import { PmoDeadlineBadge } from "@/components/pmo/PmoDeadlineBadge";
 import { PmoStepDocuments } from "@/components/pmo/PmoStepDocuments";
-import type { ProjetPlanItemDocument } from "@/types/projet";
+import { PmoStepKpis } from "@/components/pmo/PmoStepKpis";
+import { ACTIVITY_STATUSES, activityStatusLabel, type ActivityStatus, type ProjetPlanItemDocument } from "@/types/projet";
 import { cn } from "@/lib/utils";
 
 export default function AdminPmoPage() {
@@ -28,6 +32,11 @@ export default function AdminPmoPage() {
   const [docsByItem, setDocsByItem] = useState<Record<string, ProjetPlanItemDocument[]>>({});
   const [commentDraft, setCommentDraft] = useState<Record<string, string>>({});
   const [savingId, setSavingId] = useState<string | null>(null);
+  const [displayById, setDisplayById] = useState<Record<string, number | null>>({});
+  const projetsRef = useRef(projets);
+  projetsRef.current = projets;
+  const saveQueue = useRef<Promise<void>>(Promise.resolve());
+  const writtenAvancement = useRef<Record<string, string>>({});
 
   const selected = useMemo(
     () => projets.find((p) => p.id === projetId) ?? null,
@@ -67,7 +76,70 @@ export default function AdminPmoPage() {
   };
 
   const toggleDone = async (planItemId: string, done: boolean) => {
-    await patchPlanItemPmo(planItemId, { pmo_step_completed: done });
+    await patchPlanItemPmo(planItemId, {
+      pmo_step_completed: done,
+      statut: done ? "realisee" : "en_cours",
+      taux_avancement: done ? 100 : 0,
+    });
+  };
+
+  const handleAvancement = useCallback(
+    (planItemId: string, value: { saved: number | null; display: number | null }) => {
+      setDisplayById((prev) =>
+        prev[planItemId] === value.display ? prev : { ...prev, [planItemId]: value.display }
+      );
+      if (value.saved == null) return;
+      const percent = value.saved;
+      saveQueue.current = saveQueue.current
+        .then(async () => {
+        const item = projetsRef.current
+          .flatMap((projet) => projet.plan_items)
+          .find((row) => row.id === planItemId);
+        if (!item) return;
+        const done = percent >= 100;
+        const statut: ActivityStatus | undefined =
+          done && item.statut !== "realisee"
+            ? "realisee"
+            : !done && item.statut === "realisee"
+              ? percent > 0
+                ? "en_cours"
+                : "non_entamee"
+              : undefined;
+        const current = Math.round(item.taux_avancement ?? 0);
+        if (current === percent && Boolean(item.pmo_step_completed) === done && !statut) return;
+        const signature = `${percent}|${done}|${statut ?? ""}`;
+        if (writtenAvancement.current[planItemId] === signature) return;
+        writtenAvancement.current[planItemId] = signature;
+        const { error } = await patchPlanItemPmo(planItemId, {
+          taux_avancement: percent,
+          pmo_step_completed: done,
+          ...(statut ? { statut } : {}),
+        });
+        if (error) delete writtenAvancement.current[planItemId];
+      })
+        .catch(() => undefined);
+    },
+    [patchPlanItemPmo]
+  );
+
+  const saveSuivi = async (
+    planItemId: string,
+    patch: {
+      statut?: ActivityStatus;
+      taux_avancement?: number;
+      indicateurs?: string;
+      sources_verification?: string;
+    }
+  ) => {
+    setSavingId(planItemId);
+    const taux = patch.taux_avancement;
+    const { error } = await patchPlanItemPmo(planItemId, {
+      ...patch,
+      pmo_step_completed: patch.statut === "realisee" || (taux != null && taux >= 100),
+    });
+    setSavingId(null);
+    if (error) return;
+    await fetchProjets();
   };
 
   return (
@@ -146,6 +218,9 @@ export default function AdminPmoPage() {
                 const id = item.id;
                 if (!id) return null;
                 const tone = getPmoDeadlineTone(item.date_fin);
+                const measurable = (item.kpis ?? []).some((kpi) => kpi.id && kpiTarget(kpi) != null);
+                const live = displayById[id];
+                const shown = typeof live === "number" ? live : Math.round(item.taux_avancement ?? 0);
                 const range =
                   item.date_debut && item.date_fin
                     ? `${format(new Date(item.date_debut), "dd MMM yyyy", { locale: fr })} → ${format(
@@ -185,10 +260,86 @@ export default function AdminPmoPage() {
                           {item.livrable}
                         </p>
                       ) : null}
+                      <div className="grid gap-3 sm:grid-cols-2">
+                        <div className="space-y-2">
+                          <Label>Statut</Label>
+                          <Select
+                            value={item.statut ?? "non_entamee"}
+                            onValueChange={(v) => {
+                              if (measurable) {
+                                void patchPlanItemPmo(id, { statut: v as ActivityStatus });
+                                return;
+                              }
+                              void saveSuivi(id, {
+                                statut: v as ActivityStatus,
+                                taux_avancement: v === "realisee" ? 100 : item.taux_avancement ?? 0,
+                              });
+                            }}
+                          >
+                            <SelectTrigger>
+                              <SelectValue placeholder={activityStatusLabel(item.statut)} />
+                            </SelectTrigger>
+                            <SelectContent>
+                              {ACTIVITY_STATUSES.map((s) => (
+                                <SelectItem key={s.value} value={s.value}>
+                                  {s.label}
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                        </div>
+                        <div className="space-y-2">
+                          <Label htmlFor={`taux-${id}`}>État d&apos;avancement</Label>
+                          {measurable ? (
+                            <div id={`taux-${id}`} className="flex h-10 items-center gap-3">
+                              <Progress value={shown} className="h-2 flex-1" />
+                              <span className="w-12 text-right text-sm font-medium tabular-nums">
+                                {shown}%
+                              </span>
+                            </div>
+                          ) : (
+                            <Input
+                              id={`taux-${id}`}
+                              type="number"
+                              min={0}
+                              max={100}
+                              defaultValue={item.taux_avancement ?? 0}
+                              key={`${id}-${item.taux_avancement ?? 0}`}
+                              onBlur={(e) => {
+                                const n = Math.min(100, Math.max(0, Number(e.target.value) || 0));
+                                if (n === (item.taux_avancement ?? 0)) return;
+                                void saveSuivi(id, {
+                                  taux_avancement: n,
+                                  statut: n >= 100 ? "realisee" : item.statut ?? "en_cours",
+                                });
+                              }}
+                            />
+                          )}
+                        </div>
+                      </div>
+                      {item.indicateurs ? (
+                        <p className="text-sm">
+                          <span className="text-muted-foreground">Indicateurs : </span>
+                          {item.indicateurs}
+                        </p>
+                      ) : null}
+                      {item.sources_verification ? (
+                        <p className="text-sm">
+                          <span className="text-muted-foreground">Sources de vérification : </span>
+                          {item.sources_verification}
+                        </p>
+                      ) : null}
+                      <PmoStepKpis
+                        planItemId={id}
+                        kpis={item.kpis ?? []}
+                        onAvancement={(value) => handleAvancement(id, value)}
+                      />
                       <div className="flex items-center gap-2">
                         <Checkbox
                           id={`done-${id}`}
-                          checked={item.pmo_step_completed ?? false}
+                          checked={measurable ? shown >= 100 : Boolean(item.pmo_step_completed)}
+                          disabled={measurable}
+                          title={measurable ? "Calculé à partir des résultats des KPI" : undefined}
                           onCheckedChange={(v) => toggleDone(id, v === true)}
                         />
                         <Label htmlFor={`done-${id}`} className="text-sm font-normal cursor-pointer">

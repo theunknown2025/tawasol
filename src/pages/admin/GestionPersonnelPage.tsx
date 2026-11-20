@@ -13,14 +13,8 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { usePersonnel } from "@/hooks/usePersonnel";
+import { PositionField } from "@/components/personnel/PositionField";
 import type { Personnel, PersonnelFormData } from "@/types/personnel";
 import {
   PersonnelSaveAction,
@@ -41,15 +35,6 @@ const EMPTY_FORM: PersonnelFormData = {
   password: "",
   confirmPassword: "",
 };
-
-const POSITIONS = [
-  "Chef de projet",
-  "Développeur",
-  "Designer",
-  "Commercial",
-  "Support",
-  "Autre",
-];
 
 export default function GestionPersonnelPage() {
   const {
@@ -137,25 +122,11 @@ export default function GestionPersonnelPage() {
                     placeholder="jean@example.com"
                   />
                 </div>
-                <div className="space-y-2">
-                  <Label htmlFor="position">Position</Label>
-                  <Select
-                    value={formData.position || "_"}
-                    onValueChange={(v) => setFormData((p) => ({ ...p, position: v === "_" ? "" : v }))}
-                  >
-                    <SelectTrigger>
-                      <SelectValue placeholder="Sélectionner" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="_">Sélectionner</SelectItem>
-                      {POSITIONS.map((pos) => (
-                        <SelectItem key={pos} value={pos}>
-                          {pos}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
+                <PositionField
+                  value={formData.position}
+                  onChange={(position) => setFormData((p) => ({ ...p, position }))}
+                  extraOptions={personnel.map((p) => p.position ?? "").filter(Boolean)}
+                />
               </div>
 
               <div className="border-t pt-4 space-y-4">

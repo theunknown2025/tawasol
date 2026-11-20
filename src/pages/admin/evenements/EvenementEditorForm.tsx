@@ -11,6 +11,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Switch } from "@/components/ui/switch";
 import { cn } from "@/lib/utils";
 import type { SelectedFile } from "./types";
+import { AiDescriptionAssist } from "@/components/admin/AiDescriptionAssist";
 import { AdminEventPreviewPanel } from "./AdminEventPreviewPanel";
 import { formatEventDateRange, formatFrDate, isoDateFromLocal, parseIsoDateLocal } from "./eventDates";
 
@@ -274,7 +275,10 @@ export function EvenementEditorForm({
         </div>
 
         <div className="space-y-2">
-          <Label htmlFor="description">Description</Label>
+          <div className="flex items-center justify-between gap-2">
+            <Label htmlFor="description">Description</Label>
+            <AiDescriptionAssist value={description} onChange={setDescription} />
+          </div>
           <Textarea
             id="description"
             value={description}

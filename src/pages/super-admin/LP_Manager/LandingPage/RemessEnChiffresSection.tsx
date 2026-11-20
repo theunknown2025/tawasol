@@ -18,6 +18,7 @@ import {
   A_PROPOS_VALEUR_ICON_KEYS,
   DEFAULT_REMESS_EN_CHIFFRES_CONTENT,
   isAProposValeurIconKey,
+  REMESS_CHIFFRE_ICON_NONE,
   type AProposValeurIconKey,
   type RemessEnChiffresContent,
 } from "../types";
@@ -88,12 +89,18 @@ export function RemessEnChiffresSection({
         )}
       >
         {content.stats.map((s) => {
+          const showIcon = s.iconKey !== REMESS_CHIFFRE_ICON_NONE;
           const key = isAProposValeurIconKey(s.iconKey) ? s.iconKey : A_PROPOS_VALEUR_ICON_KEYS[0];
           const Icon = STAT_ICONS[key];
           return (
             <li key={s.id}>
-              <div className="group flex aspect-square flex-col items-center justify-between gap-2 rounded-2xl border border-border bg-card p-4 text-center shadow-sm transition duration-200 hover:-translate-y-1 hover:border-primary/35 hover:shadow-lg md:p-5">
-                <div className="min-w-0 flex-1 space-y-2">
+              <div
+                className={cn(
+                  "group flex aspect-square flex-col items-center gap-2 rounded-2xl border border-border bg-card p-4 text-center shadow-sm transition duration-200 hover:-translate-y-1 hover:border-primary/35 hover:shadow-lg md:p-5",
+                  showIcon ? "justify-between" : "justify-center",
+                )}
+              >
+                <div className={cn("min-w-0 space-y-2", showIcon && "flex-1")}>
                   <p className="text-2xl font-bold tabular-nums tracking-tight text-foreground md:text-3xl">
                     {s.numberValue.trim() || "—"}
                   </p>
@@ -104,13 +111,15 @@ export function RemessEnChiffresSection({
                     {s.description.trim() || "—"}
                   </p>
                 </div>
-                <div className="rounded-xl bg-primary/10 p-2.5 transition duration-200 group-hover:scale-110 group-hover:bg-primary/15">
-                  <Icon
-                    className="h-6 w-6 text-primary md:h-7 md:w-7"
-                    aria-hidden
-                    strokeWidth={1.75}
-                  />
-                </div>
+                {showIcon ? (
+                  <div className="rounded-xl bg-primary/10 p-2.5 transition duration-200 group-hover:scale-110 group-hover:bg-primary/15">
+                    <Icon
+                      className="h-6 w-6 text-primary md:h-7 md:w-7"
+                      aria-hidden
+                      strokeWidth={1.75}
+                    />
+                  </div>
+                ) : null}
               </div>
             </li>
           );

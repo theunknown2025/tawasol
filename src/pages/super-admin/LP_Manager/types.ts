@@ -231,6 +231,15 @@ export function isAProposValeurIconKey(s: string): s is AProposValeurIconKey {
   return (A_PROPOS_VALEUR_ICON_KEYS as readonly string[]).includes(s);
 }
 
+/** Sentinel stored on a chiffre clé when the editor chooses « Non ». */
+export const REMESS_CHIFFRE_ICON_NONE = "none" as const;
+
+export type RemessChiffreIconKey = AProposValeurIconKey | typeof REMESS_CHIFFRE_ICON_NONE;
+
+export function isRemessChiffreIconKey(s: string): s is RemessChiffreIconKey {
+  return s === REMESS_CHIFFRE_ICON_NONE || isAProposValeurIconKey(s);
+}
+
 export type AProposMissionActionKind = "link" | "document";
 
 export type AProposValeurItem = {
@@ -346,7 +355,7 @@ export type RemessEnChiffreStatItem = {
   numberValue: string;
   title: string;
   description: string;
-  iconKey: AProposValeurIconKey;
+  iconKey: RemessChiffreIconKey;
 };
 
 export type RemessEnChiffresContent = {
@@ -382,7 +391,7 @@ export function ensureRemessChiffresStatsCount(
     numberValue: typeof s.numberValue === "string" ? s.numberValue : "",
     title: typeof s.title === "string" ? s.title : `Indicateur ${i + 1}`,
     description: typeof s.description === "string" ? s.description : "",
-    iconKey: isAProposValeurIconKey(String(s.iconKey)) ? s.iconKey : "heart",
+    iconKey: isRemessChiffreIconKey(String(s.iconKey)) ? s.iconKey : "heart",
   }));
   const next = [...trimmed];
   while (next.length < REMESS_CHIFFRES_STATS_MIN) {

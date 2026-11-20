@@ -6,15 +6,39 @@ const corsHeaders = {
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
 };
 
-function getUserIdFromJwt(token: string): string | null {
+function decodeJwtPayload(token: string): Record<string, unknown> | null {
   try {
-    const parts = token.replace("Bearer ", "").split(".");
-    if (parts.length !== 3) return null;
-    const payload = JSON.parse(atob(parts[1]));
-    return payload.sub ?? null;
+    const raw = token.replace(/^Bearer\s+/i, "").split(".")[1];
+    if (!raw) return null;
+    const padded = raw.replace(/-/g, "+").replace(/_/g, "/")
+      + "=".repeat((4 - (raw.length % 4)) % 4);
+    const payload = JSON.parse(atob(padded));
+    return payload && typeof payload === "object" ? payload : null;
   } catch {
     return null;
   }
+}
+
+function getUserIdFromJwt(token: string): string | null {
+  const payload = decodeJwtPayload(token);
+  return typeof payload?.sub === "string" ? payload.sub : null;
+}
+
+function errorText(body: unknown, status: number): string {
+  const fallback = `Erreur lors de la suppression (HTTP ${status})`;
+  if (typeof body === "string" && body.trim()) return body.trim().slice(0, 400);
+  if (!body || typeof body !== "object") return fallback;
+  const record = body as Record<string, unknown>;
+  for (const key of ["msg", "message", "error_description", "error", "details", "hint"]) {
+    const value = record[key];
+    if (typeof value === "string" && value.trim()) return value.trim();
+    if (value && typeof value === "object") {
+      const nested = (value as { message?: unknown; msg?: unknown }).message
+        ?? (value as { msg?: unknown }).msg;
+      if (typeof nested === "string" && nested.trim()) return nested.trim();
+    }
+  }
+  return fallback;
 }
 
 Deno.serve(async (req: Request) => {
@@ -88,9 +112,27 @@ Deno.serve(async (req: Request) => {
     });
   }
 
-  const { error } = await supabaseAdmin.auth.admin.deleteUser(targetUserId);
-  if (error) {
-    return new Response(JSON.stringify({ error: error.message }), {
+  const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
+  const authRes = await fetch(
+    `${Deno.env.get("SUPABASE_URL") ?? ""}/auth/v1/admin/users/${targetUserId}`,
+    {
+      method: "DELETE",
+      headers: {
+        Authorization: `Bearer ${serviceKey}`,
+        apikey: serviceKey,
+        "Content-Type": "application/json",
+      },
+    },
+  );
+  if (!authRes.ok) {
+    const raw = await authRes.text();
+    let parsed: unknown = raw;
+    try {
+      parsed = raw ? JSON.parse(raw) : {};
+    } catch {
+      parsed = raw;
+    }
+    return new Response(JSON.stringify({ error: errorText(parsed, authRes.status) }), {
       status: 400,
       headers: { ...corsHeaders, "Content-Type": "application/json" },
     });

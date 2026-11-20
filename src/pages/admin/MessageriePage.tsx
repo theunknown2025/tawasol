@@ -29,7 +29,9 @@ import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useAuth } from "@/contexts/AuthContext";
+import { ROLES } from "@/lib/supabase";
 import { useUsers } from "@/hooks/useUsers";
+import { GroupConversationActions } from "./GroupConversationActions";
 import { useChatMessages } from "@/hooks/useChatMessages";
 import type { Profile } from "@/lib/supabase";
 import {
@@ -114,7 +116,8 @@ function formatShortTime(iso: string): string {
 }
 
 export default function MessageriePage() {
-  const { user } = useAuth();
+  const { user, profile } = useAuth();
+  const isSuperAdmin = profile?.role === ROLES.SUPER_ADMIN;
   const myId = user?.id ?? "";
   const queryClient = useQueryClient();
   const { profiles } = useUsers();
@@ -143,7 +146,9 @@ export default function MessageriePage() {
     queryKey: CHAT_CONVERSATIONS_QUERY_KEY,
     queryFn: listConversations,
     enabled: !!myId,
-    staleTime: 25_000,
+    staleTime: 5_000,
+    refetchInterval: 8_000,
+    refetchIntervalInBackground: false,
   });
 
   const prefetchThread = useCallback(
@@ -449,10 +454,25 @@ export default function MessageriePage() {
                   )}
                 </div>
                 {selectedConv?.kind === "group" ? (
-                  <Button type="button" variant="outline" size="sm" onClick={openAddMembers}>
-                    <UserPlus className="w-4 h-4 mr-1.5" />
-                    Ajouter des membres
-                  </Button>
+                  <div className="flex flex-col items-end gap-2">
+                    <Button type="button" variant="outline" size="sm" onClick={openAddMembers}>
+                      <UserPlus className="w-4 h-4 mr-1.5" />
+                      Ajouter des membres
+                    </Button>
+                    <GroupConversationActions
+                      conversation={selectedConv}
+                      myId={myId}
+                      isSuperAdmin={isSuperAdmin}
+                      profileByUserId={profileByUserId}
+                      onChanged={() =>
+                        queryClient.invalidateQueries({ queryKey: CHAT_CONVERSATIONS_QUERY_KEY })
+                      }
+                      onDeleted={() => {
+                        setSelectedId(null);
+                        void queryClient.invalidateQueries({ queryKey: CHAT_CONVERSATIONS_QUERY_KEY });
+                      }}
+                    />
+                  </div>
                 ) : null}
               </header>
 

@@ -10,23 +10,8 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+import { PositionField } from "@/components/personnel/PositionField";
 import type { Personnel, PersonnelFormData } from "@/types/personnel";
-
-const POSITIONS = [
-  "Chef de projet",
-  "Développeur",
-  "Designer",
-  "Commercial",
-  "Support",
-  "Autre",
-];
 
 interface PersonnelEditDialogProps {
   personnel: Personnel | null;
@@ -121,27 +106,11 @@ export function PersonnelEditDialog({
                   className="bg-muted"
                 />
               </div>
-              <div className="space-y-2">
-                <Label>Position</Label>
-                <Select
-                  value={formData.position || "_"}
-                  onValueChange={(v) =>
-                    setFormData((p) => ({ ...p, position: v === "_" ? "" : v }))
-                  }
-                >
-                  <SelectTrigger>
-                    <SelectValue placeholder="Sélectionner" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="_">Sélectionner</SelectItem>
-                    {POSITIONS.map((pos) => (
-                      <SelectItem key={pos} value={pos}>
-                        {pos}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
+              <PositionField
+                id="edit_position"
+                value={formData.position}
+                onChange={(position) => setFormData((p) => ({ ...p, position }))}
+              />
             </div>
             {error && <p className="text-sm text-destructive">{error}</p>}
             <DialogFooter>

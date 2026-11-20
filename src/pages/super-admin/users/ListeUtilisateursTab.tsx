@@ -40,6 +40,7 @@ export function ListeUtilisateursTab() {
   const [viewUser, setViewUser] = useState<Profile | null>(null);
   const [editUser, setEditUser] = useState<Profile | null>(null);
   const [pending, setPending] = useState<PendingAction | null>(null);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
 
   const actionBusy = suspendUserLoading || deleteUserLoading;
 
@@ -69,12 +70,19 @@ export function ListeUtilisateursTab() {
       setPending(null);
       return;
     }
+    setDeleteError(null);
     try {
       await deleteUser(target.user_id);
       toast.success("Compte supprimé");
       setPending(null);
+      setDeleteError(null);
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Erreur lors de la suppression");
+      const message =
+        err instanceof Error && err.message.trim()
+          ? err.message.trim()
+          : "Erreur lors de la suppression";
+      setDeleteError(message);
+      toast.error(message);
     }
   };
 
@@ -129,8 +137,12 @@ export function ListeUtilisateursTab() {
                       user={p}
                       colSpan={COL_COUNT}
                       loading={deleteUserLoading}
+                      error={deleteError}
                       onConfirm={() => void handleConfirmDelete()}
-                      onCancel={() => setPending(null)}
+                      onCancel={() => {
+                        setDeleteError(null);
+                        setPending(null);
+                      }}
                     />
                   );
                 }
@@ -181,7 +193,10 @@ export function ListeUtilisateursTab() {
                       />
                       <UserDeleteAction
                         disabled={!!pending || actionBusy}
-                        onRequest={() => setPending({ type: "delete", user: p })}
+                        onRequest={() => {
+                          setDeleteError(null);
+                          setPending({ type: "delete", user: p });
+                        }}
                       />
                     </TableCell>
                   </TableRow>

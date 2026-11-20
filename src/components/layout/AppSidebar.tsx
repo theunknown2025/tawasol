@@ -270,7 +270,17 @@ export default function AppSidebar() {
               </button>
               {projetsOpen && !collapsed && (
                 <div className="ml-4 pl-3 border-l border-[hsl(var(--sidebar-border))] space-y-1 mt-1">
-                  {adminProjetsSubBase.map((item) => (
+                  {(isSuperAdmin
+                    ? [
+                        {
+                          label: "Dashboard",
+                          icon: LayoutDashboard,
+                          path: "/admin/projets/dashboard",
+                        },
+                        ...adminProjetsSubBase,
+                      ]
+                    : adminProjetsSubBase
+                  ).map((item) => (
                     <NavLink key={item.path} to={item.path} className={({ isActive }) => linkClass(isActive)}>
                       <item.icon size={18} className="shrink-0" />
                       <span className="text-sm">{item.label}</span>

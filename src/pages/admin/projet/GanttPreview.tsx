@@ -95,15 +95,22 @@ export function GanttPreview({ items }: { items: ProjetPlanItem[] }) {
               >
                 <div
                   className={cn(
-                    "absolute h-full rounded top-0",
+                    "absolute h-full rounded top-0 overflow-hidden",
                     colors[idx % colors.length]
                   )}
                   style={{
                     left: `${getLeft(item.date_debut!)}%`,
                     width: `${Math.max(2, getWidth(item.date_debut!, item.date_fin!))}%`,
                   }}
-                  title={`${format(new Date(item.date_debut!), "dd/MM/yy", { locale: fr })} - ${format(new Date(item.date_fin!), "dd/MM/yy", { locale: fr })}`}
-                />
+                  title={`${format(new Date(item.date_debut!), "dd/MM/yy", { locale: fr })} - ${format(new Date(item.date_fin!), "dd/MM/yy", { locale: fr })} · ${Math.min(100, Math.max(0, Math.round(item.taux_avancement ?? 0)))} %`}
+                >
+                  <div
+                    className="h-full bg-white/35"
+                    style={{
+                      width: `${Math.min(100, Math.max(0, item.taux_avancement ?? 0))}%`,
+                    }}
+                  />
+                </div>
               </div>
             </td>
           </tr>

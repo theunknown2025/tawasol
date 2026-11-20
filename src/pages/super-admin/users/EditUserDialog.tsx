@@ -30,11 +30,13 @@ interface EditUserDialogProps {
     role: UserRole;
     phone: string | null;
     address: string | null;
+    email: string;
   }) => Promise<unknown>;
 }
 
 export function EditUserDialog({ user, open, onOpenChange, onSave }: EditUserDialogProps) {
   const [fullName, setFullName] = React.useState("");
+  const [email, setEmail] = React.useState("");
   const [role, setRole] = React.useState<UserRole | "">("");
   const [phone, setPhone] = React.useState("");
   const [address, setAddress] = React.useState("");
@@ -44,6 +46,7 @@ export function EditUserDialog({ user, open, onOpenChange, onSave }: EditUserDia
   React.useEffect(() => {
     if (user) {
       setFullName(user.full_name ?? "");
+      setEmail(user.email ?? "");
       setRole(user.role);
       setPhone(user.phone ?? "");
       setAddress(user.address ?? "");
@@ -59,7 +62,8 @@ export function EditUserDialog({ user, open, onOpenChange, onSave }: EditUserDia
     try {
       await onSave({
         user_id: user.user_id,
-        full_name: fullName || user.email,
+        full_name: fullName || email || user.email,
+        email: email.trim(),
         role,
         phone: phone || null,
         address: address || null,
@@ -90,6 +94,20 @@ export function EditUserDialog({ user, open, onOpenChange, onSave }: EditUserDia
               onChange={(e) => setFullName(e.target.value)}
               placeholder="Nom complet"
             />
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="edit_email">E-mail de connexion</Label>
+            <Input
+              id="edit_email"
+              type="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              required
+            />
+            <p className="text-xs text-muted-foreground">
+              Valable pour tous les rôles, y compris Super Admin. L&apos;ancienne adresse ne permet
+              plus de se connecter.
+            </p>
           </div>
           <div className="space-y-2">
             <Label htmlFor="edit_phone">Téléphone</Label>

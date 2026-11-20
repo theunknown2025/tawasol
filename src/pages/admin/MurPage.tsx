@@ -1,8 +1,35 @@
-import { useState, useEffect } from "react";
-import { LayoutGrid, Heart, Trash2, EyeOff, Send, FileText, ChevronLeft, ChevronRight, Images } from "lucide-react";
+import { useState, useEffect, useRef, useMemo } from "react";
+import {
+  LayoutGrid,
+  Heart,
+  Trash2,
+  EyeOff,
+  Send,
+  FileText,
+  ChevronLeft,
+  ChevronRight,
+  Images,
+  Plus,
+  Upload,
+  Save,
+  X,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Dialog, DialogContent, DialogDescription } from "@/components/ui/dialog";
+import { Textarea } from "@/components/ui/textarea";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
 import { usePublications, type Publication } from "@/hooks/usePublications";
 import { useAuth } from "@/contexts/AuthContext";
 import { ROLES } from "@/lib/supabase";
@@ -11,6 +38,13 @@ import { PublicationCardWithAI } from "./MURAI";
 import { toast } from "sonner";
 
 const MAX_PREVIEW_IMAGES = 4;
+
+interface SelectedFile {
+  file: File;
+  name: string;
+  type: string;
+  previewUrl: string;
+}
 
 export default function MurPage() {
   const { profile } = useAuth();
@@ -21,19 +55,94 @@ export default function MurPage() {
     isLoading,
     error,
     refetch,
+    addPublication,
     updatePublication,
     deletePublication,
     toggleLike,
     addComment,
     incrementClicks,
+    isCreating,
   } = usePublications();
   const published = publications.filter((p) => p.status === "published");
   const [commentTexts, setCommentTexts] = useState<Record<string, string>>({});
+  const [createOpen, setCreateOpen] = useState(false);
+  const [newText, setNewText] = useState("");
+  const [selectedFiles, setSelectedFiles] = useState<SelectedFile[]>([]);
+  const fileInputRef = useRef<HTMLInputElement>(null);
   const [galleryState, setGalleryState] = useState<{
     images: { name: string; type: string; url: string }[];
     currentIndex: number;
     publication: Publication;
   } | null>(null);
+
+  const newTags = useMemo(() => {
+    const matches = newText.match(/#([a-zA-Z0-9_\u00C0-\u024F-]+)/g) ?? [];
+    return [...new Set(matches.map((m) => m.slice(1).toLowerCase()))];
+  }, [newText]);
+
+  const resetCreateForm = () => {
+    setNewText("");
+    selectedFiles.forEach((f) => URL.revokeObjectURL(f.previewUrl));
+    setSelectedFiles([]);
+  };
+
+  const handleCreateOpenChange = (open: boolean) => {
+    setCreateOpen(open);
+    if (!open) resetCreateForm();
+  };
+
+  const handleFiles = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const selected = e.target.files;
+    if (!selected) return;
+    const newFiles: SelectedFile[] = Array.from(selected).map((f) => ({
+      file: f,
+      name: f.name,
+      type: f.type,
+      previewUrl: URL.createObjectURL(f),
+    }));
+    setSelectedFiles((prev) => [...prev, ...newFiles]);
+    e.target.value = "";
+  };
+
+  const removeFile = (idx: number) => {
+    setSelectedFiles((prev) => {
+      const next = prev.filter((_, i) => i !== idx);
+      URL.revokeObjectURL(prev[idx].previewUrl);
+      return next;
+    });
+  };
+
+  const handleSaveDraft = async () => {
+    if (!newText.trim() && selectedFiles.length === 0) return;
+    try {
+      await addPublication({
+        text: newText,
+        tags: newTags,
+        status: "draft",
+        files: selectedFiles.map(({ file, name, type }) => ({ file, name, type })),
+      });
+      handleCreateOpenChange(false);
+      toast.success("Brouillon enregistré");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Erreur lors de l'enregistrement");
+    }
+  };
+
+  const handlePublishNew = async () => {
+    if (!newText.trim() && selectedFiles.length === 0) return;
+    try {
+      await addPublication({
+        text: newText,
+        tags: newTags,
+        status: "published",
+        files: selectedFiles.map(({ file, name, type }) => ({ file, name, type })),
+      });
+      handleCreateOpenChange(false);
+      toast.success("Publication publiée");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Erreur lors de la publication");
+    }
+  };
 
   const openGallery = (
     publication: Publication,
@@ -117,11 +226,37 @@ export default function MurPage() {
 
   return (
     <div className="p-8">
-      <div className="flex items-center gap-3 mb-8">
-        <div className="p-2 rounded-xl bg-primary/10">
-          <LayoutGrid className="text-primary" size={24} />
+      <div className="flex items-start justify-between gap-4 mb-8">
+        <div className="flex items-center gap-3">
+          <div className="p-2 rounded-xl bg-primary/10">
+            <LayoutGrid className="text-primary" size={24} />
+          </div>
+          <div>
+            <h1 className="text-2xl font-bold text-foreground">Mur</h1>
+            <p className="text-sm text-muted-foreground max-w-2xl">
+              Bienvenue sur le mur — partagez, découvrez et échangez autour des dernières publications.
+            </p>
+          </div>
         </div>
-        <h1 className="text-2xl font-bold text-foreground">Mur</h1>
+        {canManage && (
+          <TooltipProvider delayDuration={200}>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  size="icon"
+                  onClick={() => setCreateOpen(true)}
+                  className="h-10 w-10 shrink-0 rounded-xl"
+                  aria-label="Ajouter Publication"
+                >
+                  <Plus size={20} />
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent side="left">
+                <p>Ajouter Publication</p>
+              </TooltipContent>
+            </Tooltip>
+          </TooltipProvider>
+        )}
       </div>
 
       {isLoading ? (
@@ -139,7 +274,7 @@ export default function MurPage() {
         <div className="bg-card rounded-2xl border border-border p-8 shadow-sm text-center">
           <p className="text-muted-foreground">
             {canManage
-              ? "Aucune publication publiée pour le moment. Publiez depuis la liste des publications."
+              ? "Aucune publication publiée pour le moment. Cliquez sur + pour en ajouter une."
               : "Aucune publication pour le moment."}
           </p>
         </div>
@@ -291,6 +426,92 @@ export default function MurPage() {
           ))}
         </div>
       )}
+
+      {/* Create publication dialog */}
+      <Dialog open={createOpen} onOpenChange={handleCreateOpenChange}>
+        <DialogContent className="max-w-2xl">
+          <DialogHeader>
+            <DialogTitle>Ajouter Publication</DialogTitle>
+            <DialogDescription>
+              Rédigez une publication. Utilisez #tag pour les hashtags. Enregistrez en brouillon ou publiez directement sur le mur.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="relative bg-card rounded-2xl border border-border shadow-sm overflow-hidden">
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept="image/*,.pdf"
+              multiple
+              className="hidden"
+              onChange={handleFiles}
+            />
+            <Textarea
+              placeholder="Rédigez votre publication... (utilisez #tag pour les hashtags)"
+              value={newText}
+              onChange={(e) => setNewText(e.target.value)}
+              className="min-h-[180px] resize-y border-0 rounded-none focus-visible:ring-0 pb-24 px-4 pt-4"
+            />
+
+            {(newTags.length > 0 || selectedFiles.length > 0) && (
+              <div className="absolute left-4 right-4 bottom-12 flex flex-wrap items-center gap-2 max-h-20 overflow-y-auto">
+                {newTags.map((t) => (
+                  <HashtagBadge key={t} tag={t} />
+                ))}
+                {selectedFiles.map((f, i) => (
+                  <div key={i} className="flex items-center gap-1.5 bg-muted/80 rounded-lg px-2 py-1 text-xs">
+                    {f.type.startsWith("image/") ? (
+                      <img src={f.previewUrl} alt={f.name} className="w-6 h-6 rounded object-cover" />
+                    ) : (
+                      <FileText size={12} className="text-muted-foreground" />
+                    )}
+                    <span className="max-w-[100px] truncate">{f.name}</span>
+                    <button
+                      type="button"
+                      onClick={() => removeFile(i)}
+                      className="text-muted-foreground hover:text-destructive"
+                    >
+                      <X size={12} />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            <div className="absolute bottom-0 left-0 right-0 flex items-center justify-between px-3 py-2 border-t border-border bg-muted/30">
+              <Button
+                variant="ghost"
+                size="icon"
+                onClick={() => fileInputRef.current?.click()}
+                title="Ajouter des fichiers"
+                className="h-8 w-8"
+              >
+                <Upload size={18} />
+              </Button>
+              <div className="flex items-center gap-1">
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  onClick={handleSaveDraft}
+                  title="Enregistrer en brouillon"
+                  className="h-8 w-8"
+                  disabled={isCreating}
+                >
+                  <Save size={18} />
+                </Button>
+                <Button
+                  size="icon"
+                  onClick={handlePublishNew}
+                  title="Publier"
+                  className="h-8 w-8"
+                  disabled={isCreating}
+                >
+                  <Send size={18} />
+                </Button>
+              </div>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
 
       {/* Image gallery modal with post details */}
       <Dialog open={!!galleryState} onOpenChange={(open) => !open && closeGallery()}>

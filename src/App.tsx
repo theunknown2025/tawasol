@@ -9,6 +9,8 @@ import AppLayout from "./components/layout/AppLayout";
 import LpManagerLayout from "./pages/super-admin/LP_Manager/LpManagerLayout";
 import ProtectedRoute from "./components/ProtectedRoute";
 import AuthPage from "./pages/auth/AuthPage";
+import ResetPasswordPage from "./pages/auth/ResetPasswordPage";
+import PlatformLiveSync from "./components/live/PlatformLiveSync";
 import AdminPortailPage from "./pages/admin/AdminPortailPage";
 import NotFound from "./pages/NotFound";
 import { isSupabaseConfigured, ROLES } from "@/lib/supabase";
@@ -36,6 +38,7 @@ import GestionMembresPage from "./pages/super-admin/GestionMembresPage";
 import AssistantIAPage from "./pages/super-admin/AssistantIAPage";
 import MediaManagerPage from "./pages/super-admin/MediaManagerPage";
 import PMOPage from "./pages/super-admin/PMOPage";
+import ProjetDashboardsPage from "./pages/super-admin/ProjetDashboardsPage";
 import LpProfilePage from "./pages/super-admin/LP_Manager/LpProfilePage";
 import LpLibraryPage from "./pages/super-admin/LP_Manager/LibraryManager/LpLibraryPage";
 import LpBilanPage from "./pages/super-admin/LP_Manager/BilanManager/LpBilanPage";
@@ -87,7 +90,14 @@ import SuiviCandidaturesPage from "./pages/super-admin/Opportunities_Manager/Sui
 import MemberDashboardPage from "./pages/admin/member/MemberDashboardPage";
 import MemberProfilPage from "./pages/admin/member/MemberProfilPage";
 
-const queryClient = new QueryClient();
+const queryClient = new QueryClient({
+  defaultOptions: {
+    queries: {
+      refetchOnWindowFocus: true,
+      refetchOnReconnect: true,
+    },
+  },
+});
 
 function LegacyAdminBarometreEditRedirect() {
   const { id } = useParams<{ id: string }>();
@@ -112,6 +122,7 @@ const App = () => {
   return (
     <QueryClientProvider client={queryClient}>
       <AuthProvider>
+        <PlatformLiveSync />
         <TooltipProvider>
           <Toaster />
           <Sonner />
@@ -127,6 +138,7 @@ const App = () => {
             <Route path="/events" element={<PublicEventsPage />} />
             <Route path="/event/:slug" element={<PublicEventRegistrationPage />} />
             <Route path="/auth" element={<AuthPage />} />
+            <Route path="/auth/reinitialiser" element={<ResetPasswordPage />} />
             <Route path="/bibliotheque" element={<PublicLibraryPage />} />
             <Route path="/articles" element={<Navigate to="/bibliotheque" replace />} />
             <Route path="/bilan-remess" element={<PublicBilanPage />} />
@@ -204,6 +216,7 @@ const App = () => {
               <Route path="/admin/profil" element={<ProtectedRoute allowedRoles={[ROLES.SUPER_ADMIN, ROLES.ADMIN]}><AdminProfilPage /></ProtectedRoute>} />
               <Route path="/admin/mur" element={<ProtectedRoute allowedRoles={[ROLES.SUPER_ADMIN, ROLES.ADMIN]}><AdminMurPage /></ProtectedRoute>} />
               <Route path="/admin/dashboard" element={<ProtectedRoute allowedRoles={[ROLES.SUPER_ADMIN, ROLES.ADMIN]}><AdminDashboardPage /></ProtectedRoute>} />
+              <Route path="/admin/projets/dashboard" element={<ProtectedRoute allowedRoles={[ROLES.SUPER_ADMIN]}><ProjetDashboardsPage /></ProtectedRoute>} />
               <Route path="/admin/projets/gestion-personnel" element={<ProtectedRoute allowedRoles={[ROLES.SUPER_ADMIN, ROLES.ADMIN]}><AdminGestionPersonnelPage /></ProtectedRoute>} />
               <Route path="/admin/projets/gestion-projet" element={<ProtectedRoute allowedRoles={[ROLES.SUPER_ADMIN, ROLES.ADMIN]}><AdminGestionProjetPage /></ProtectedRoute>} />
               <Route path="/admin/projets/pmo" element={<ProtectedRoute allowedRoles={[ROLES.SUPER_ADMIN, ROLES.ADMIN]}><ProjetsPmoRoute /></ProtectedRoute>} />

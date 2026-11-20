@@ -30,6 +30,7 @@ interface UserDeleteConfirmRowProps {
   user: Profile;
   colSpan: number;
   loading?: boolean;
+  error?: string | null;
   onConfirm: () => void;
   onCancel: () => void;
 }
@@ -39,6 +40,7 @@ export function UserDeleteConfirmRow({
   user,
   colSpan,
   loading,
+  error,
   onConfirm,
   onCancel,
 }: UserDeleteConfirmRowProps) {
@@ -48,9 +50,14 @@ export function UserDeleteConfirmRow({
     <TableRow className="border-red-200 bg-red-100 hover:bg-red-100">
       <TableCell colSpan={colSpan} className="py-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <p className="text-sm font-medium text-red-950">
-            Supprimer définitivement le compte de « {name} » ? Cette action est irréversible.
-          </p>
+          <div className="min-w-0">
+            <p className="text-sm font-medium text-red-950">
+              Supprimer définitivement le compte de « {name} » ? Cette action est irréversible.
+            </p>
+            {error ? (
+              <p className="mt-1 text-sm font-medium text-red-950">{error}</p>
+            ) : null}
+          </div>
           <div className="flex shrink-0 items-center gap-1">
             <Button
               type="button"

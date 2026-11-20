@@ -31,9 +31,11 @@ import {
   A_PROPOS_VALEUR_ICON_KEYS,
   createDefaultRemessChiffreStat,
   ensureRemessChiffresStatsCount,
+  REMESS_CHIFFRE_ICON_NONE,
   REMESS_CHIFFRES_STATS_MAX,
   REMESS_CHIFFRES_STATS_MIN,
   type AProposValeurIconKey,
+  type RemessChiffreIconKey,
   type RemessEnChiffreStatItem,
   type RemessEnChiffresContent,
 } from "../types";
@@ -186,12 +188,15 @@ export function RemessEnChiffresManager({ value, onChange }: RemessEnChiffresMan
                 <Label>Icône</Label>
                 <Select
                   value={s.iconKey}
-                  onValueChange={(key) => patchStat(s.id, { iconKey: key as AProposValeurIconKey })}
+                  onValueChange={(key) =>
+                    patchStat(s.id, { iconKey: key as RemessChiffreIconKey })
+                  }
                 >
                   <SelectTrigger>
                     <SelectValue placeholder="Choisir une icône" />
                   </SelectTrigger>
                   <SelectContent>
+                    <SelectItem value={REMESS_CHIFFRE_ICON_NONE}>Non</SelectItem>
                     {A_PROPOS_VALEUR_ICON_KEYS.map((key) => {
                       const Icon = STAT_ICONS[key];
                       return (

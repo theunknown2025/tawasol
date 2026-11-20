@@ -176,3 +176,26 @@ export async function addMembersToGroup(conversationId: string, userIds: string[
   });
   if (error) throw error;
 }
+
+export async function renameGroup(conversationId: string, title: string): Promise<void> {
+  const { error } = await supabase.rpc("chat_rename_group", {
+    p_conversation_id: conversationId,
+    p_title: title,
+  });
+  if (error) throw error;
+}
+
+export async function removeGroupMember(conversationId: string, userId: string): Promise<void> {
+  const { error } = await supabase.rpc("chat_remove_group_member", {
+    p_conversation_id: conversationId,
+    p_user_id: userId,
+  });
+  if (error) throw error;
+}
+
+export async function deleteGroup(conversationId: string): Promise<void> {
+  const { error } = await supabase.rpc("chat_delete_group", {
+    p_conversation_id: conversationId,
+  });
+  if (error) throw error;
+}

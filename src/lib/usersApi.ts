@@ -3,6 +3,33 @@ const supabaseUrl = (import.meta.env.VITE_SUPABASE_URL ?? "")
   .trim()
   .replace(/\/$/, "");
 
+const supabaseAnonKey = (
+  import.meta.env.VITE_SUPABASE_ANON_KEY ??
+  import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY ??
+  ""
+)
+  .toString()
+  .trim();
+
+/** Turn an edge-function body into a non-empty message. */
+export function readFunctionError(body: unknown, status: number): string {
+  const fallback = `Erreur lors de la suppression (HTTP ${status})`;
+  if (typeof body === "string" && body.trim()) return body.trim().slice(0, 400);
+  if (!body || typeof body !== "object") return fallback;
+
+  const record = body as Record<string, unknown>;
+  const candidates = [record.error, record.message, record.msg, record.details, record.hint];
+  for (const candidate of candidates) {
+    if (typeof candidate === "string" && candidate.trim()) return candidate.trim();
+    if (candidate && typeof candidate === "object") {
+      const nested = (candidate as { message?: unknown; msg?: unknown }).message
+        ?? (candidate as { msg?: unknown }).msg;
+      if (typeof nested === "string" && nested.trim()) return nested.trim();
+    }
+  }
+  return fallback;
+}
+
 export interface CreateUserPayload {
   email: string;
   password: string;
@@ -57,12 +84,17 @@ export async function deleteUser(
     headers: {
       "Content-Type": "application/json",
       Authorization: `Bearer ${token}`,
+      ...(supabaseAnonKey ? { apikey: supabaseAnonKey } : {}),
     },
     body: JSON.stringify({ user_id: userId }),
   });
   const json = (await res.json().catch(() => ({}))) as DeleteUserResponse & { error?: string };
   if (!res.ok) {
-    return { error: json.error ?? `HTTP ${res.status}` };
+    return { error: readFunctionError(json, res.status) };
+  }
+  const embedded = readFunctionError(json, res.status);
+  if (json && typeof json === "object" && "error" in json && json.error) {
+    return { error: embedded };
   }
   return { data: json };
 }

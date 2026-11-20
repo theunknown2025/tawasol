@@ -21,9 +21,10 @@ export function useChatMessages(conversationId: string | null) {
     queryKey: chatMessagesQueryKey(conversationId),
     queryFn: () => fetchNewestMessages(conversationId!, CHAT_INITIAL_PAGE_SIZE),
     enabled: !!conversationId,
-    staleTime: 60_000,
+    staleTime: 5_000,
     gcTime: 15 * 60_000,
-    refetchOnWindowFocus: false,
+    refetchInterval: 5_000,
+    refetchIntervalInBackground: false,
   });
 
   const mergedRef = useRef<ChatMessage[]>([]);

@@ -1,5 +1,6 @@
 import { useEffect, useState, useCallback } from "react";
 import { supabase } from "@/lib/supabase";
+import { useLiveRefresh } from "@/hooks/useLiveRefresh";
 import type { Personnel, PersonnelFormData } from "@/types/personnel";
 
 export function usePersonnel() {
@@ -7,8 +8,8 @@ export function usePersonnel() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  const fetchPersonnel = useCallback(async () => {
-    setLoading(true);
+  const fetchPersonnel = useCallback(async (opts?: { silent?: boolean }) => {
+    if (!opts?.silent) setLoading(true);
     setError(null);
     const { data, error: err } = await supabase
       .from("personnel")
@@ -26,6 +27,11 @@ export function usePersonnel() {
   useEffect(() => {
     fetchPersonnel();
   }, [fetchPersonnel]);
+
+  const refreshSilent = useCallback(() => {
+    void fetchPersonnel({ silent: true });
+  }, [fetchPersonnel]);
+  useLiveRefresh(refreshSilent);
 
   const createPersonnel = async (
     form: PersonnelFormData,
