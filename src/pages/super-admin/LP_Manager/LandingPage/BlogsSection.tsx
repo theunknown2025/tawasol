@@ -2,6 +2,7 @@ import { Loader2, NotebookPen } from "lucide-react";
 import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { usePublishedBlogPosts } from "@/hooks/useBlogs";
+import { useLandingLocale } from "@/contexts/LandingLocaleContext";
 
 type BlogsSectionProps = {
   /**
@@ -51,6 +52,7 @@ function BlogCard({
 }
 
 export function BlogsSection({ hidePageTitle = false }: BlogsSectionProps) {
+  const { t } = useLandingLocale();
   const { data: posts = [], isLoading } = usePublishedBlogPosts(HIGHLIGHT);
 
   return (
@@ -64,14 +66,14 @@ export function BlogsSection({ hidePageTitle = false }: BlogsSectionProps) {
               <NotebookPen className="h-7 w-7 md:h-8 md:w-8" aria-hidden />
             </span>
           </div>
-          <h2 className="text-2xl font-bold tracking-tight text-foreground md:text-3xl">Blog</h2>
+          <h2 className="text-2xl font-bold tracking-tight text-foreground md:text-3xl">{t.sectionTitles.Blog}</h2>
           <p className="mt-2 text-sm text-muted-foreground md:text-base">
-            Les derniers articles publiés par l’équipe.
+            {t.blog.latest}
           </p>
         </header>
       ) : (
         <p className="mx-auto mb-8 max-w-2xl text-center text-sm text-muted-foreground md:mb-10 md:text-base">
-          Les derniers articles publiés par l’équipe.
+          {t.blog.latest}
         </p>
       )}
 
@@ -81,7 +83,7 @@ export function BlogsSection({ hidePageTitle = false }: BlogsSectionProps) {
         </div>
       ) : posts.length === 0 ? (
         <p className="rounded-xl border border-dashed border-border py-12 text-center text-sm text-muted-foreground">
-          Aucun article de blog publié pour l’instant.
+          {t.blog.empty}
         </p>
       ) : (
         <ul className="mb-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
@@ -100,7 +102,7 @@ export function BlogsSection({ hidePageTitle = false }: BlogsSectionProps) {
 
       <div className="flex justify-center">
         <Button asChild size="lg" className="min-w-[14rem] gap-2">
-          <Link to="/blogs">Tous les articles</Link>
+          <Link to="/blogs">{t.blog.cta}</Link>
         </Button>
       </div>
     </div>

@@ -1,7 +1,4 @@
-const OPENAI_CHAT_URL = import.meta.env.DEV
-  ? "/api/openai/chat"
-  : "https://api.openai.com/v1/chat/completions";
-const MODEL = "gpt-4o-mini";
+import { requestOpenAIChat } from "@/lib/openaiChat";
 
 export type DescriptionAiAction = "ameliorer" | "rectifier" | "traduire-ar" | "traduire-fr";
 
@@ -44,16 +41,6 @@ const PROMPTS: Record<DescriptionAiAction, { system: string; temperature: number
   },
 };
 
-function getApiKey(): string {
-  const key = (import.meta.env.VITE_OPENAI_API_KEY ?? "").toString().trim();
-  if (!key) {
-    throw new Error(
-      "Clé OpenAI manquante. Ajoutez VITE_OPENAI_API_KEY dans .env.local puis redémarrez l'application."
-    );
-  }
-  return key;
-}
-
 function cleanModelText(raw: string): string {
   let text = raw.trim();
   text = text.replace(/^```[\w-]*\s*/, "").replace(/\s*```$/, "").trim();
@@ -88,38 +75,13 @@ export async function requestDescriptionAi(
   }
 
   const { system, temperature } = PROMPTS[action];
-  const headers: Record<string, string> = { "Content-Type": "application/json" };
-  if (!import.meta.env.DEV) {
-    headers.Authorization = `Bearer ${getApiKey()}`;
-  }
-
-  let res: Response;
-  try {
-    res = await fetch(OPENAI_CHAT_URL, {
-      method: "POST",
-      headers,
-      body: JSON.stringify({
-        model: MODEL,
-        temperature,
-        messages: [
-          { role: "system", content: system },
-          { role: "user", content: text },
-        ],
-      }),
-    });
-  } catch {
-    throw new Error(
-      "Impossible de joindre l'assistant. La requête vers OpenAI a été bloquée par le navigateur."
-    );
-  }
-
-  const json = (await res.json().catch(() => null)) as {
-    error?: { message?: string };
-    choices?: { message?: { content?: string } }[];
-  } | null;
-  if (!res.ok) {
-    throw new Error(json?.error?.message || "L'assistant n'a pas pu traiter le texte.");
-  }
+  const json = await requestOpenAIChat({
+    temperature,
+    messages: [
+      { role: "system", content: system },
+      { role: "user", content: text },
+    ],
+  });
 
   const answer = cleanModelText(json.choices?.[0]?.message?.content ?? "");
   if (!answer) {

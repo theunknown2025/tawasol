@@ -11,6 +11,7 @@ import {
   Youtube,
 } from "lucide-react";
 import { LANDING_PAGE_SECTION_ANCHOR_ID } from "./landingPageSectionAnchors";
+import { useLandingLocale } from "@/contexts/LandingLocaleContext";
 import type {
   ContacterNousContent,
   FooterContent,
@@ -117,6 +118,7 @@ function mailtoHref(email: string): string | null {
 }
 
 export function FooterSection({ content, contact }: FooterSectionProps) {
+  const { t } = useLandingLocale();
   const year = new Date().getFullYear();
   const email = contact?.email?.trim() ?? "";
   const phone = contact?.phone?.trim() ?? "";
@@ -133,7 +135,7 @@ export function FooterSection({ content, contact }: FooterSectionProps) {
           {content.logoUrl.trim() ? (
             <img
               src={content.logoUrl}
-              alt="Logo footer"
+              alt={t.footer.logoAlt}
               className="h-12 w-auto max-w-[180px] object-contain brightness-110"
               loading="lazy"
             />
@@ -175,7 +177,7 @@ export function FooterSection({ content, contact }: FooterSectionProps) {
               ) : null}
               <li>
                 <FooterNavLink href={`#${LANDING_PAGE_SECTION_ANCHOR_ID["Contacter nous"]}`}>
-                  Voir le formulaire de contact
+                  {t.footer.contactForm}
                 </FooterNavLink>
               </li>
             </ul>
@@ -203,9 +205,9 @@ export function FooterSection({ content, contact }: FooterSectionProps) {
           </div>
         </div>
 
-        <nav aria-label="Navigation rapide">
+        <nav aria-label={t.footer.quickNav}>
           <h3 className="mb-3 text-sm font-semibold uppercase tracking-wide text-white">
-            Navigation rapide
+            {t.footer.quickNav}
           </h3>
           <ul className="space-y-2">
             {content.quickNavigation.map((item) => (
@@ -234,7 +236,7 @@ export function FooterSection({ content, contact }: FooterSectionProps) {
 
       <div className="border-t border-white/10 px-4 py-5">
         <div className="mx-auto flex w-full max-w-7xl flex-col items-center justify-between gap-3 text-xs text-[hsl(35_25%_68%)] sm:flex-row lg:px-8">
-          <p className="text-center sm:text-left">
+          <p className="text-center sm:text-start">
             © {year} {content.copyrightText}
           </p>
           <FooterNavLink
@@ -242,7 +244,7 @@ export function FooterSection({ content, contact }: FooterSectionProps) {
             className="inline-flex items-center gap-1.5 text-xs text-[hsl(35_25%_68%)] transition-colors hover:text-[hsl(37_93%_65%)]"
           >
             <ArrowUp className="h-3.5 w-3.5" aria-hidden />
-            Haut de page
+            {t.footer.backToTop}
           </FooterNavLink>
         </div>
       </div>

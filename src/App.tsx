@@ -3,6 +3,7 @@ import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Routes, Route, Navigate, useParams } from "react-router-dom";
+import { PublicLocaleLayout } from "@/contexts/LandingLocaleContext";
 import { AuthProvider, useAuth } from "@/contexts/AuthContext";
 import GoogleAnalytics from "./components/GoogleAnalytics";
 import AppLayout from "./components/layout/AppLayout";
@@ -66,6 +67,7 @@ import ProjetsEditorPage from "./pages/super-admin/LP_Manager/LPManager/sections
 import ContacterNousEditorPage from "./pages/super-admin/LP_Manager/LPManager/sections/ContacterNousEditorPage";
 import FooterEditorPage from "./pages/super-admin/LP_Manager/LPManager/sections/FooterEditorPage";
 import SectionVisibilityEditorPage from "./pages/super-admin/LP_Manager/LPManager/sections/SectionVisibilityEditorPage";
+import TraducteurPage from "./pages/super-admin/LP_Manager/LPManager/sections/TraducteurPage";
 import PublicLibraryPage from "./pages/public-library/PublicLibraryPage";
 import PublicArticlePage from "./pages/public-library/PublicArticlePage";
 import PublicBilanPage from "./pages/public-bilan/PublicBilanPage";
@@ -134,11 +136,10 @@ const App = () => {
           >
             <GoogleAnalytics />
             <Routes>
+            <Route element={<PublicLocaleLayout />}>
             <Route path="/" element={<PublicLandingPage />} />
             <Route path="/events" element={<PublicEventsPage />} />
             <Route path="/event/:slug" element={<PublicEventRegistrationPage />} />
-            <Route path="/auth" element={<AuthPage />} />
-            <Route path="/auth/reinitialiser" element={<ResetPasswordPage />} />
             <Route path="/bibliotheque" element={<PublicLibraryPage />} />
             <Route path="/articles" element={<Navigate to="/bibliotheque" replace />} />
             <Route path="/bilan-remess" element={<PublicBilanPage />} />
@@ -153,6 +154,9 @@ const App = () => {
             <Route path="/opportunite/:slug" element={<PublicOpportunityDetailPage />} />
             <Route path="/projets" element={<PublicProjetsPage />} />
             <Route path="/projet/:slug" element={<PublicProjetDetailPage />} />
+            </Route>
+            <Route path="/auth" element={<AuthPage />} />
+            <Route path="/auth/reinitialiser" element={<ResetPasswordPage />} />
             <Route
               path="/admin/portail"
               element={
@@ -183,6 +187,7 @@ const App = () => {
               <Route path="barometre/edit/:id" element={<LegacyAdminBarometreEditRedirect />} />
               <Route path="editor" element={<LpEditorLayout />}>
                 <Route index element={<Navigate to="visibility" replace />} />
+                <Route path="traducteur" element={<TraducteurPage />} />
                 <Route path="visibility" element={<SectionVisibilityEditorPage />} />
                 <Route path="header" element={<HeaderEditorPage />} />
                 <Route path="hero" element={<HeroEditorPage />} />

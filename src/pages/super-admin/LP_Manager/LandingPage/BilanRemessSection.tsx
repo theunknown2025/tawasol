@@ -2,15 +2,18 @@ import { MapPinned, Users, UserRound, type LucideIcon } from "lucide-react";
 import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { useLandingLocale } from "@/contexts/LandingLocaleContext";
 import { BilanIllustration } from "./BilanIllustration";
 
 type BilanRemessSectionProps = {
   hidePageTitle?: boolean;
 };
 
+type StatKey = "cooperatives" | "beneficiaries" | "women" | "regions";
+
 type StatDef = {
   value: string;
-  label: string;
+  key: StatKey;
   Icon: LucideIcon;
   hoverTone: string;
 };
@@ -19,36 +22,32 @@ type StatDef = {
 const STATS: StatDef[] = [
   {
     value: "1 250",
-    label: "Coopératives accompagnées",
+    key: "cooperatives",
     Icon: Users,
     hoverTone: "group-hover:text-[#2f6b4f]",
   },
   {
     value: "28 000",
-    label: "Bénéficiaires directs",
+    key: "beneficiaries",
     Icon: Users,
     hoverTone: "group-hover:text-[#1e4a7a]",
   },
   {
     value: "68 %",
-    label: "Femmes bénéficiaires",
+    key: "women",
     Icon: UserRound,
     hoverTone: "group-hover:text-[#c45c26]",
   },
   {
     value: "12",
-    label: "Régions du Maroc",
+    key: "regions",
     Icon: MapPinned,
     hoverTone: "group-hover:text-[#3d8b5a]",
   },
 ];
 
-const descriptionParagraphs = [
-  "Le bilan REMESS retrace nos réalisations et notre impact de 2021 à 2025 : un accompagnement croissant des coopératives résilientes au service d’un Maroc inclusif et durable.",
-  "Des résultats concrets sur les territoires — filières agricoles, argan, plantes aromatiques, pêche, artisanat, élevage et écotourisme — avec une couverture nationale dans les 12 régions du Royaume.",
-];
-
 export function BilanRemessSection({ hidePageTitle = false }: BilanRemessSectionProps) {
+  const { t } = useLandingLocale();
   return (
     <div
       className={cn(
@@ -61,9 +60,9 @@ export function BilanRemessSection({ hidePageTitle = false }: BilanRemessSection
           <CopyBlock hidePageTitle={hidePageTitle} />
 
           <ul className="flex w-full flex-row items-stretch justify-between gap-1 sm:gap-2">
-            {STATS.map(({ value, label, Icon, hoverTone }) => (
+            {STATS.map(({ value, key, Icon, hoverTone }) => (
               <li
-                key={label}
+                key={key}
                 className="group carto-stat-item flex min-w-0 flex-1 flex-col items-center justify-center gap-1.5 px-0.5 py-2 text-center sm:gap-2 sm:px-1 sm:py-3"
               >
                 <span
@@ -84,7 +83,7 @@ export function BilanRemessSection({ hidePageTitle = false }: BilanRemessSection
                   {value}
                 </p>
                 <p className="text-[0.6rem] font-semibold leading-snug text-muted-foreground transition-colors duration-300 group-hover:text-foreground sm:text-[0.7rem] md:text-xs">
-                  {label}
+                    {t.bilan.stats[key]}
                 </p>
               </li>
             ))}
@@ -92,7 +91,7 @@ export function BilanRemessSection({ hidePageTitle = false }: BilanRemessSection
 
           <div>
             <Button asChild size="lg" className="min-w-[200px] rounded-full px-8">
-              <Link to="/bilan-remess">Découvrir nos Bilans</Link>
+              <Link to="/bilan-remess">{t.bilan.cta}</Link>
             </Button>
           </div>
         </div>
@@ -104,15 +103,16 @@ export function BilanRemessSection({ hidePageTitle = false }: BilanRemessSection
 }
 
 function CopyBlock({ hidePageTitle }: { hidePageTitle: boolean }) {
+  const { t } = useLandingLocale();
   return (
-    <div className="space-y-3 text-left">
+    <div className="space-y-3 text-start">
       {!hidePageTitle ? (
         <h2 className="text-balance text-2xl font-bold tracking-tight text-foreground md:text-3xl">
-          Bilan REMESS
+          {t.sectionTitles["Bilan REMESS"]}
         </h2>
       ) : null}
       <div className="space-y-3 text-pretty text-base leading-relaxed text-muted-foreground md:text-[1.05rem]">
-        {descriptionParagraphs.map((p) => (
+        {t.bilan.paragraphs.map((p) => (
           <p key={p}>{p}</p>
         ))}
       </div>

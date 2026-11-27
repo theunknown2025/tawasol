@@ -24,7 +24,9 @@ import {
   type MotDuPresidentContent,
   type RemessEnChiffresContent,
 } from "../types";
+import type { LandingPageSectionLabel } from "./landingPageSectionLabels";
 import {
+  createDefaultSectionOrder,
   createDefaultSectionVisibility,
   type LandingSectionVisibilityMap,
 } from "@/lib/lpLandingSectionVisibility";
@@ -45,6 +47,7 @@ type MainProps = {
   contacterNous?: ContacterNousContent;
   footer?: FooterContent;
   sectionVisibility?: LandingSectionVisibilityMap;
+  sectionOrder?: LandingPageSectionLabel[];
   /** Aperçu LP : une zone par section avec son titre (hero = carrousel réel). */
   showSectionOutline?: boolean;
 };
@@ -63,6 +66,7 @@ export default function Main({
   contacterNous = DEFAULT_CONTACTER_NOUS_CONTENT,
   footer = DEFAULT_FOOTER_CONTENT,
   sectionVisibility = createDefaultSectionVisibility(),
+  sectionOrder = createDefaultSectionOrder(),
   showSectionOutline,
 }: MainProps) {
   if (showSectionOutline) {
@@ -81,6 +85,7 @@ export default function Main({
         contacterNous={contacterNous}
         footer={footer}
         sectionVisibility={sectionVisibility}
+        sectionOrder={sectionOrder}
       />
     );
   }
@@ -100,6 +105,7 @@ export default function Main({
       contacterNous={contacterNous}
       footer={footer}
       sectionVisibility={sectionVisibility}
+      sectionOrder={sectionOrder}
     />
   );
 }

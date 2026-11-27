@@ -374,6 +374,9 @@ verify_jwt = false
 [functions.notify-green-api-published]
 verify_jwt = false
 
+[functions.openai-chat]
+verify_jwt = true
+
 [analytics]
 enabled = true
 port = 54327

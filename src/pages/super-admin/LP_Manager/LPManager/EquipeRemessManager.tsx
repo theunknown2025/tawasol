@@ -1,6 +1,7 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ChevronDown, ChevronUp, ImagePlus, Plus, Trash2, Users, X } from "lucide-react";
 import { toast } from "sonner";
+import { ImageCropDialog, revokeObjectUrl } from "@/components/image-crop";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -18,18 +19,27 @@ import {
   type EquipeSkill,
 } from "../types";
 
+/** Matches Conseil featured / small cards `aspect-square` on the landing. */
+const CONSEIL_PHOTO_ASPECT = 1;
+
 type EquipeRemessManagerProps = {
   value: EquipeRemessContent;
   onChange: (next: EquipeRemessContent) => void;
 };
 
 type SkillDraft = { name: string; percentage: string };
+type CropDraft = { memberIndex: number; imageSrc: string };
 
 export function EquipeRemessManager({ value, onChange }: EquipeRemessManagerProps) {
   const members = value.members ?? [];
   const [uploadingIndex, setUploadingIndex] = useState<number | null>(null);
   const [skillDrafts, setSkillDrafts] = useState<Record<string, SkillDraft>>({});
+  const [cropDraft, setCropDraft] = useState<CropDraft | null>(null);
   const fileRefs = useRef<Record<string, HTMLInputElement | null>>({});
+
+  useEffect(() => {
+    return () => revokeObjectUrl(cropDraft?.imageSrc);
+  }, [cropDraft?.imageSrc]);
 
   const patchMembers = (next: EquipeMember[]) => {
     onChange({ members: next });
@@ -119,8 +129,36 @@ export function EquipeRemessManager({ value, onChange }: EquipeRemessManagerProp
     patchMember(index, { skills: (m.skills ?? []).filter((s) => s.name !== skillName) });
   };
 
-  const handleFile = async (index: number, file: File | undefined) => {
+  const clearFileInput = (index: number) => {
+    const id = members[index]?.id;
+    if (id && fileRefs.current[id]) fileRefs.current[id]!.value = "";
+  };
+
+  const openCropForFile = (index: number, file: File | undefined) => {
     if (!file) return;
+    if (!file.type.startsWith("image/")) {
+      toast.error("Veuillez choisir un fichier image (JPEG, PNG, WebP ou GIF).");
+      clearFileInput(index);
+      return;
+    }
+    const imageSrc = URL.createObjectURL(file);
+    setCropDraft((prev) => {
+      revokeObjectUrl(prev?.imageSrc);
+      return { memberIndex: index, imageSrc };
+    });
+    clearFileInput(index);
+  };
+
+  const closeCrop = () => {
+    setCropDraft((prev) => {
+      revokeObjectUrl(prev?.imageSrc);
+      return null;
+    });
+  };
+
+  const uploadCropped = async (file: File) => {
+    const index = cropDraft?.memberIndex;
+    if (index == null) return;
     setUploadingIndex(index);
     try {
       const { url, usedFallback } = await uploadLandingPageImage(file, "equipe-remess");
@@ -135,10 +173,9 @@ export function EquipeRemessManager({ value, onChange }: EquipeRemessManagerProp
       }
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Échec du téléversement");
+      throw e;
     } finally {
       setUploadingIndex(null);
-      const id = members[index]?.id;
-      if (id && fileRefs.current[id]) fileRefs.current[id]!.value = "";
     }
   };
 
@@ -213,6 +250,9 @@ export function EquipeRemessManager({ value, onChange }: EquipeRemessManagerProp
                 <CardContent className="space-y-4 pt-4">
                   <div className="space-y-2">
                     <Label>Photo</Label>
+                    <p className="text-xs text-muted-foreground">
+                      Format d’affichage 1:1 — recadrage après sélection (position et zoom).
+                    </p>
                     <input
                       ref={(el) => {
                         fileRefs.current[m.id] = el;
@@ -220,31 +260,42 @@ export function EquipeRemessManager({ value, onChange }: EquipeRemessManagerProp
                       type="file"
                       accept="image/jpeg,image/png,image/webp,image/gif"
                       className="sr-only"
-                      onChange={(e) => void handleFile(index, e.target.files?.[0])}
+                      onChange={(e) => openCropForFile(index, e.target.files?.[0])}
                     />
-                    <div className="flex flex-wrap items-center gap-2">
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        className="gap-2"
-                        disabled={uploadingIndex === index}
-                        onClick={() => fileRefs.current[m.id]?.click()}
-                      >
-                        <ImagePlus className="h-4 w-4" aria-hidden />
-                        {uploadingIndex === index ? "Téléversement…" : "Choisir une image"}
-                      </Button>
-                      {m.photoUrl.trim().length > 0 && (
+                    <div className="flex flex-wrap items-start gap-3">
+                      {m.photoUrl.trim().length > 0 ? (
+                        <div className="aspect-square w-20 shrink-0 overflow-hidden rounded-lg border border-border bg-muted">
+                          <img
+                            src={m.photoUrl}
+                            alt=""
+                            className="h-full w-full object-cover object-top"
+                          />
+                        </div>
+                      ) : null}
+                      <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
                         <Button
                           type="button"
-                          variant="ghost"
+                          variant="outline"
                           size="sm"
-                          className="text-destructive hover:text-destructive"
-                          onClick={() => patchMember(index, { photoUrl: "" })}
+                          className="gap-2"
+                          disabled={uploadingIndex === index}
+                          onClick={() => fileRefs.current[m.id]?.click()}
                         >
-                          Retirer la photo
+                          <ImagePlus className="h-4 w-4" aria-hidden />
+                          {uploadingIndex === index ? "Téléversement…" : "Choisir une image"}
                         </Button>
-                      )}
+                        {m.photoUrl.trim().length > 0 && (
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            className="text-destructive hover:text-destructive"
+                            onClick={() => patchMember(index, { photoUrl: "" })}
+                          >
+                            Retirer la photo
+                          </Button>
+                        )}
+                      </div>
                     </div>
                     <Input
                       value={m.photoUrl}
@@ -424,6 +475,19 @@ export function EquipeRemessManager({ value, onChange }: EquipeRemessManagerProp
           })}
         </div>
       )}
+
+      <ImageCropDialog
+        open={cropDraft != null}
+        imageSrc={cropDraft?.imageSrc ?? null}
+        aspect={CONSEIL_PHOTO_ASPECT}
+        title="Recadrer la photo (Conseil)"
+        description="Cadre 1:1 comme sur la landing. Déplacez et zoomez pour ajuster le cadrage."
+        confirmLabel="Utiliser ce cadrage"
+        onOpenChange={(open) => {
+          if (!open) closeCrop();
+        }}
+        onCropped={uploadCropped}
+      />
     </div>
   );
 }

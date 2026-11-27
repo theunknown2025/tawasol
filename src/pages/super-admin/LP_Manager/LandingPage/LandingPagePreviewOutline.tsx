@@ -18,10 +18,11 @@ import { BarometreLandingSection } from "./BarometreLandingSection";
 import { BarometreDonneesLandingSection } from "./BarometreDonneesLandingSection";
 import { ProjetsLandingSection } from "./ProjetsLandingSection";
 import { LANDING_PAGE_SECTION_ANCHOR_ID } from "./landingPageSectionAnchors";
-import { LANDING_PAGE_SECTION_LABELS } from "./landingPageSectionLabels";
+import type { LandingPageSectionLabel } from "./landingPageSectionLabels";
 import type { LandingPageOutlineTitleLabel } from "./LandingPageSectionOutlineTitle";
 import type { LandingWaveVariant } from "./LandingWaveSection";
 import {
+  createDefaultSectionOrder,
   createDefaultSectionVisibility,
   isLandingSectionVisible,
   type LandingSectionVisibilityMap,
@@ -55,6 +56,7 @@ export type LandingPagePreviewOutlineProps = {
   contacterNous: ContacterNousContent;
   footer: FooterContent;
   sectionVisibility?: LandingSectionVisibilityMap;
+  sectionOrder?: LandingPageSectionLabel[];
 };
 
 const SECTION_WAVE_VARIANT: Partial<Record<string, LandingWaveVariant>> = {
@@ -92,8 +94,9 @@ export function LandingPagePreviewOutline({
   contacterNous,
   footer,
   sectionVisibility = createDefaultSectionVisibility(),
+  sectionOrder = createDefaultSectionOrder(),
 }: LandingPagePreviewOutlineProps) {
-  const outlineLabels = LANDING_PAGE_SECTION_LABELS.filter(
+  const outlineLabels = sectionOrder.filter(
     (l) =>
       l !== "Header" &&
       l !== "REMESS en chiffres" &&
@@ -104,7 +107,11 @@ export function LandingPagePreviewOutline({
     <div className="remess-landing-theme min-h-screen w-full bg-background text-foreground">
       {isLandingSectionVisible(sectionVisibility, "Header") ? (
         <div id={LANDING_PAGE_SECTION_ANCHOR_ID.Header}>
-          <HeaderSection content={header} sectionVisibility={sectionVisibility} />
+          <HeaderSection
+            content={header}
+            sectionVisibility={sectionVisibility}
+            sectionOrder={sectionOrder}
+          />
         </div>
       ) : null}
       {outlineLabels.map((label) => {

@@ -1,7 +1,4 @@
-const OPENAI_CHAT_URL = import.meta.env.DEV
-  ? "/api/openai/chat"
-  : "https://api.openai.com/v1/chat/completions";
-const MODEL = "gpt-4o-mini";
+import { requestOpenAIChat } from "@/lib/openaiChat";
 
 export type PlanificationBrief = {
   nom: string;
@@ -122,16 +119,6 @@ export function descriptionSectionHint(missing: string[]): string {
   if (missing.length === 1) return `Complétez ${missing[0]} pour activer la génération.`;
   const last = missing[missing.length - 1];
   return `Complétez ${missing.slice(0, -1).join(", ")} et ${last} pour activer la génération.`;
-}
-
-function getApiKey(): string {
-  const key = (import.meta.env.VITE_OPENAI_API_KEY ?? "").toString().trim();
-  if (!key) {
-    throw new Error(
-      "Clé OpenAI manquante. Ajoutez VITE_OPENAI_API_KEY dans .env.local puis redémarrez l'application."
-    );
-  }
-  return key;
 }
 
 function clip(value: unknown, max: number): string {
@@ -280,42 +267,17 @@ export async function requestPlanification(brief: PlanificationBrief): Promise<G
     throw new Error("Complétez d'abord la description du projet.");
   }
 
-  const headers: Record<string, string> = { "Content-Type": "application/json" };
-  if (!import.meta.env.DEV) {
-    headers.Authorization = `Bearer ${getApiKey()}`;
-  }
+  const json = await requestOpenAIChat({
+    temperature: 0.2,
+    max_tokens: 2500,
+    response_format: { type: "json_object" },
+    messages: [
+      { role: "system", content: SYSTEM },
+      { role: "user", content: buildUserMessage({ ...brief, description }) },
+    ],
+  });
 
-  let res: Response;
-  try {
-    res = await fetch(OPENAI_CHAT_URL, {
-      method: "POST",
-      headers,
-      body: JSON.stringify({
-        model: MODEL,
-        temperature: 0.2,
-        max_tokens: 2500,
-        response_format: { type: "json_object" },
-        messages: [
-          { role: "system", content: SYSTEM },
-          { role: "user", content: buildUserMessage({ ...brief, description }) },
-        ],
-      }),
-    });
-  } catch {
-    throw new Error(
-      "Impossible de joindre l'assistant. La requête vers OpenAI a été bloquée par le navigateur."
-    );
-  }
-
-  const json = (await res.json().catch(() => null)) as {
-    error?: { message?: string };
-    choices?: { message?: { content?: string } }[];
-  } | null;
-  if (!res.ok) {
-    throw new Error(json?.error?.message || "L'assistant n'a pas pu préparer le plan.");
-  }
-
-  const answer = json?.choices?.[0]?.message?.content ?? "";
+  const answer = json.choices?.[0]?.message?.content ?? "";
   if (!answer.trim()) {
     throw new Error("Réponse vide de l'assistant.");
   }

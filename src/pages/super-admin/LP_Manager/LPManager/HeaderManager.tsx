@@ -11,6 +11,8 @@ import {
   NAVIGABLE_LANDING_SECTION_LABELS,
   createDefaultNavIncludeSection,
 } from "../LandingPage/landingPageSectionAnchors";
+import { orderLandingLabels } from "@/lib/lpLandingSectionVisibility";
+import { useLpLandingContent } from "../LpLandingContentContext";
 import { uploadLandingPageImage } from "@/lib/lpLandingPageApi";
 import type { HeaderContent, HeaderScrollBehavior, NavigableLandingSectionLabel } from "../types";
 
@@ -20,6 +22,7 @@ type HeaderManagerProps = {
 };
 
 export function HeaderManager({ value, onChange }: HeaderManagerProps) {
+  const { sectionOrder } = useLpLandingContent();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [uploading, setUploading] = useState(false);
   const urlFieldId = useId();
@@ -147,7 +150,7 @@ export function HeaderManager({ value, onChange }: HeaderManagerProps) {
           </p>
         </div>
         <div className="grid gap-2 sm:grid-cols-2">
-          {NAVIGABLE_LANDING_SECTION_LABELS.map((section) => {
+          {orderLandingLabels(NAVIGABLE_LANDING_SECTION_LABELS, sectionOrder).map((section) => {
             const sid = `hdr-nav-${section.replace(/\s+/g, "-").replace(/'/g, "")}`;
             return (
               <div

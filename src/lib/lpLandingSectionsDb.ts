@@ -1,10 +1,12 @@
 import { supabase } from "./supabase";
 import { createDefaultNavIncludeSection } from "@/pages/super-admin/LP_Manager/LandingPage/landingPageSectionAnchors";
+import type { LandingPageSectionLabel } from "@/pages/super-admin/LP_Manager/LandingPage/landingPageSectionLabels";
 import {
+  createDefaultSectionOrder,
   createDefaultSectionVisibility,
   type LandingSectionVisibilityMap,
 } from "./lpLandingSectionVisibility";
-import { fetchLpLandingSectionVisibility } from "./lpLandingSectionVisibilityApi";
+import { fetchLpLandingSectionSettings } from "./lpLandingSectionVisibilityApi";
 import {
   DEFAULT_A_PROPOS_REMESS_CONTENT,
   DEFAULT_EQUIPE_REMESS_CONTENT,
@@ -571,11 +573,12 @@ export type LpLandingResolvedContent = {
   contacterNous: ContacterNousContent;
   footer: FooterContent;
   sectionVisibility: LandingSectionVisibilityMap;
+  sectionOrder: LandingPageSectionLabel[];
 };
 
 /** Charge toutes les sections (singleton) ; valeurs par défaut si aucune ligne en base. */
 export async function fetchAllLpLandingResolved(): Promise<LpLandingResolvedContent> {
-  const [h, he, m, a, r, eqConseil, eq, nm, np, gal, cn, f, visResult] = await Promise.all([
+  const [h, he, m, a, r, eqConseil, eq, nm, np, gal, cn, f, settingsResult] = await Promise.all([
     fetchLpLandingHeader(),
     fetchLpLandingHero(),
     fetchLpLandingMotDuPresident(),
@@ -588,7 +591,7 @@ export async function fetchAllLpLandingResolved(): Promise<LpLandingResolvedCont
     fetchLpLandingGalerie(),
     fetchLpLandingContacterNous(),
     fetchLpLandingFooter(),
-    fetchLpLandingSectionVisibility().catch(() => null),
+    fetchLpLandingSectionSettings().catch(() => null),
   ]);
   return {
     header: h ?? DEFAULT_HEADER_CONTENT,
@@ -603,6 +606,7 @@ export async function fetchAllLpLandingResolved(): Promise<LpLandingResolvedCont
     galerie: gal ?? DEFAULT_GALERIE_CONTENT,
     contacterNous: cn ?? DEFAULT_CONTACTER_NOUS_CONTENT,
     footer: f ?? DEFAULT_FOOTER_CONTENT,
-    sectionVisibility: visResult ?? createDefaultSectionVisibility(),
+    sectionVisibility: settingsResult?.visibility ?? createDefaultSectionVisibility(),
+    sectionOrder: settingsResult?.order ?? createDefaultSectionOrder(),
   };
 }

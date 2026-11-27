@@ -4,6 +4,7 @@ import { ArrowRight, FolderKanban, Loader2, MapPinned, Trophy } from "lucide-rea
 import { Button } from "@/components/ui/button";
 import { fetchLpProjetsLandingStats } from "@/lib/lpProjetsApi";
 import { cn } from "@/lib/utils";
+import { useLandingLocale } from "@/contexts/LandingLocaleContext";
 
 type ProjetsLandingSectionProps = {
   hideMainTitle?: boolean;
@@ -13,6 +14,7 @@ const statCardClass =
   "flex flex-col items-center justify-center gap-2 rounded-2xl border border-border bg-card p-4 text-center shadow-sm transition duration-200 hover:-translate-y-0.5 hover:border-primary/35 hover:shadow-md md:p-5";
 
 export function ProjetsLandingSection({ hideMainTitle = false }: ProjetsLandingSectionProps) {
+  const { t } = useLandingLocale();
   const { data, isLoading, isError } = useQuery({
     queryKey: ["lp-projets-landing-stats"],
     queryFn: fetchLpProjetsLandingStats,
@@ -33,27 +35,27 @@ export function ProjetsLandingSection({ hideMainTitle = false }: ProjetsLandingS
     >
       {!hideMainTitle ? (
         <header className="mx-auto mb-10 max-w-2xl text-center md:mb-12">
-          <h2 className="text-balance text-2xl font-bold tracking-tight text-foreground md:text-3xl">
-            Projets
+            <h2 className="text-balance text-2xl font-bold tracking-tight text-foreground md:text-3xl">
+            {t.sectionTitles.Projets}
           </h2>
           <p className="mt-3 text-pretty text-base text-muted-foreground md:text-lg">
-            Nos actions sur le terrain et leurs réalisations.
+            {t.projects.intro}
           </p>
         </header>
       ) : (
         <p className="mx-auto mb-8 max-w-2xl text-balance text-center text-base text-muted-foreground md:mb-10 md:text-lg">
-          Nos actions sur le terrain et leurs réalisations.
+          {t.projects.intro}
         </p>
       )}
 
       {isLoading ? (
         <div className="flex flex-col items-center justify-center gap-3 py-16 text-muted-foreground">
           <Loader2 className="h-10 w-10 animate-spin" aria-hidden />
-          <p className="text-sm">Chargement des indicateurs…</p>
+          <p className="text-sm">{t.loadingStats}</p>
         </div>
       ) : isError || !data ? (
         <p className="py-10 text-center text-sm text-muted-foreground">
-          Les chiffres des projets ne sont pas disponibles pour le moment.
+          {t.projects.unavailable}
         </p>
       ) : (
         <>
@@ -64,7 +66,7 @@ export function ProjetsLandingSection({ hideMainTitle = false }: ProjetsLandingS
                 {data.projectCount}
               </p>
               <p className="text-xs font-semibold leading-snug text-foreground sm:text-sm">
-                Projets
+                {t.projects.count}
               </p>
             </li>
             <li className={statCardClass}>
@@ -73,7 +75,7 @@ export function ProjetsLandingSection({ hideMainTitle = false }: ProjetsLandingS
                 {data.zoneCount}
               </p>
               <p className="text-xs font-semibold leading-snug text-foreground sm:text-sm">
-                Zones d’intervention
+                {t.projects.zones}
               </p>
             </li>
             <li className={statCardClass}>
@@ -82,15 +84,15 @@ export function ProjetsLandingSection({ hideMainTitle = false }: ProjetsLandingS
                 {data.realisationCount}
               </p>
               <p className="text-xs font-semibold leading-snug text-foreground sm:text-sm">
-                Réalisations
+                {t.projects.achievements}
               </p>
             </li>
           </ul>
           <div className="mt-8 flex justify-center md:mt-10">
             <Button asChild className="gap-2">
               <Link to="/projets">
-                Découvrir nos projets
-                <ArrowRight size={16} />
+                {t.projects.cta}
+                <ArrowRight size={16} className="rtl:rotate-180" />
               </Link>
             </Button>
           </div>

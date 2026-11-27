@@ -1,9 +1,14 @@
 import { useState } from "react";
 import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
-import { LANDING_PAGE_SECTION_LABELS } from "../LandingPage/landingPageSectionLabels";
 import {
+  LANDING_PAGE_SECTION_LABELS,
+  type LandingPageSectionLabel,
+} from "../LandingPage/landingPageSectionLabels";
+import {
+  createDefaultSectionOrder,
   createDefaultSectionVisibility,
+  orderLandingLabels,
   type LandingSectionVisibilityMap,
 } from "@/lib/lpLandingSectionVisibility";
 
@@ -11,12 +16,14 @@ type SectionVisibilityManagerProps = {
   value: LandingSectionVisibilityMap;
   onChange: (next: LandingSectionVisibilityMap) => void | Promise<void>;
   disabled?: boolean;
+  order?: readonly LandingPageSectionLabel[];
 };
 
 export function SectionVisibilityManager({
   value,
   onChange,
   disabled = false,
+  order = createDefaultSectionOrder(),
 }: SectionVisibilityManagerProps) {
   const [pendingLabel, setPendingLabel] = useState<string | null>(null);
   const visibility = {
@@ -48,7 +55,7 @@ export function SectionVisibilityManager({
         Activé = visible ; désactivé = masqué. Les changements sont enregistrés immédiatement.
       </p>
       <div className="grid gap-2 sm:grid-cols-2">
-        {LANDING_PAGE_SECTION_LABELS.map((section) => {
+        {orderLandingLabels(LANDING_PAGE_SECTION_LABELS, order).map((section) => {
           const sid = `lp-vis-${section.replace(/\s+/g, "-").replace(/'/g, "")}`;
           const busy = pendingLabel === section;
           return (

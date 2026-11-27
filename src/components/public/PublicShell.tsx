@@ -13,9 +13,12 @@ import { usePublicLpFooter } from "@/hooks/usePublicLpFooter";
 import { usePublicLpContacterNous } from "@/hooks/usePublicLpContacterNous";
 import { usePublicLpSectionVisibility } from "@/hooks/usePublicLpSectionVisibility";
 import {
+  createDefaultSectionOrder,
   createDefaultSectionVisibility,
   isLandingSectionVisible,
 } from "@/lib/lpLandingSectionVisibility";
+import { useLandingLocale } from "@/contexts/LandingLocaleContext";
+import { cn } from "@/lib/utils";
 
 type PublicShellProps = {
   children: ReactNode;
@@ -33,22 +36,31 @@ export function PublicShell({
   const { data: headerRow } = usePublicLpHeader();
   const { data: footerRow } = usePublicLpFooter();
   const { data: contacterNousRow } = usePublicLpContacterNous();
-  const { data: sectionVisibility } = usePublicLpSectionVisibility();
+  const { data: sectionSettings } = usePublicLpSectionVisibility();
   const headerContent = headerRow ?? DEFAULT_HEADER_CONTENT;
   const footerContent = footerRow ?? DEFAULT_FOOTER_CONTENT;
   const contacterNous = contacterNousRow ?? DEFAULT_CONTACTER_NOUS_CONTENT;
-  const visibility = sectionVisibility ?? createDefaultSectionVisibility();
+  const { locale } = useLandingLocale();
+  const visibility = sectionSettings?.visibility ?? createDefaultSectionVisibility();
+  const sectionOrder = sectionSettings?.order ?? createDefaultSectionOrder();
   const showHeader = showBrandedHeader && isLandingSectionVisible(visibility, "Header");
   const showFooterSection = showFooter && isLandingSectionVisible(visibility, "Footer");
 
   return (
-    <div className="remess-landing-theme flex min-h-screen flex-col overflow-x-hidden bg-background text-foreground">
+    <div
+      lang={locale}
+      className={cn(
+        "remess-landing-theme flex min-h-screen flex-col overflow-x-hidden bg-background text-foreground",
+        locale === "ar" && "font-arabic",
+      )}
+    >
       {showHeader ? (
         <HeaderSection
           content={headerContent}
           suppressSectionNav
           showPublicSiteNav
           sectionVisibility={visibility}
+          sectionOrder={sectionOrder}
         />
       ) : null}
       <div className="flex-1">{children}</div>

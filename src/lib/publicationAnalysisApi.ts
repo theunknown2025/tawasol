@@ -1,24 +1,13 @@
 import type { Publication } from "@/hooks/usePublications";
 import type { PublicationAnalysis } from "@/pages/admin/MURAI/types";
+import { requestOpenAIChat } from "@/lib/openaiChat";
 
-const OPENAI_CHAT_URL = "https://api.openai.com/v1/chat/completions";
-const MODEL = "gpt-4o-mini";
 const MAX_COMMENTS_IN_PROMPT = 40;
 
 interface OpenAIAnalysisPayload {
   summary: string;
   postReport: string;
   commentsSummary: string;
-}
-
-function getApiKey(): string {
-  const key = (import.meta.env.VITE_OPENAI_API_KEY ?? "").toString().trim();
-  if (!key) {
-    throw new Error(
-      "Clé OpenAI manquante. Ajoutez VITE_OPENAI_API_KEY dans votre fichier .env.local puis redémarrez le serveur de développement."
-    );
-  }
-  return key;
 }
 
 function buildUserPrompt(pub: Publication): string {
@@ -101,24 +90,15 @@ function toPublicationAnalysis(pub: Publication, ai: OpenAIAnalysisPayload): Pub
   };
 }
 
-/** Génère un rapport sur une publication via l'API OpenAI (clé dans VITE_OPENAI_API_KEY). */
+/** Génère un rapport sur une publication. La clé reste côté serveur. */
 export async function analyzePublicationWithOpenAI(pub: Publication): Promise<PublicationAnalysis> {
-  const apiKey = getApiKey();
-
-  const res = await fetch(OPENAI_CHAT_URL, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      Authorization: `Bearer ${apiKey}`,
-    },
-    body: JSON.stringify({
-      model: MODEL,
-      temperature: 0.3,
-      response_format: { type: "json_object" },
-      messages: [
-        {
-          role: "system",
-          content: `Tu es un assistant de rédaction pour REMESS, une plateforme associative.
+  const data = await requestOpenAIChat({
+    temperature: 0.3,
+    response_format: { type: "json_object" },
+    messages: [
+      {
+        role: "system",
+        content: `Tu es un assistant de rédaction pour REMESS, une plateforme associative.
 À partir des données fournies, produis un RAPPORT INFORMATIF en français — pas une évaluation de qualité.
 
 Règles strictes:
@@ -131,33 +111,13 @@ Réponds UNIQUEMENT avec un objet JSON valide (pas de markdown) ayant exactement
 - "summary": vue d'ensemble en 2 à 4 phrases (publication + fil de commentaires s'il y en a)
 - "postReport": rapport sur le contenu principal de la publication (sujet, informations clés, hashtags mentionnés si pertinents)
 - "commentsSummary": synthèse des commentaires (points soulevés, questions, réactions récurrentes). Si aucun commentaire, indique-le clairement en une phrase.`,
-        },
-        {
-          role: "user",
-          content: buildUserPrompt(pub),
-        },
-      ],
-    }),
+      },
+      {
+        role: "user",
+        content: buildUserPrompt(pub),
+      },
+    ],
   });
-
-  const raw = await res.text();
-  if (!res.ok) {
-    let detail = raw.slice(0, 300);
-    try {
-      const errJson = JSON.parse(raw) as { error?: { message?: string } };
-      detail = errJson.error?.message ?? detail;
-    } catch {
-      /* use raw slice */
-    }
-    throw new Error(`OpenAI (${res.status}): ${detail}`);
-  }
-
-  let data: { choices?: { message?: { content?: string } }[] };
-  try {
-    data = JSON.parse(raw) as typeof data;
-  } catch {
-    throw new Error("Réponse OpenAI illisible.");
-  }
 
   const content = data.choices?.[0]?.message?.content;
   if (!content) {

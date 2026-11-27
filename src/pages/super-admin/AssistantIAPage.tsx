@@ -2,8 +2,7 @@ import { useState } from "react";
 import { Bot, Send } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
-
-const OPENAI_CHAT_URL = "https://api.openai.com/v1/chat/completions";
+import { requestOpenAIChat } from "@/lib/openaiChat";
 
 interface ChatTurn {
   role: "user" | "assistant";
@@ -19,13 +18,6 @@ export default function AssistantIAPage() {
   const send = async () => {
     const text = input.trim();
     if (!text || sending) return;
-    const key = (import.meta.env.VITE_OPENAI_API_KEY ?? "").toString().trim();
-    if (!key) {
-      setError(
-        "L'assistant est activé, mais la clé OpenAI est absente. Ajoutez VITE_OPENAI_API_KEY dans .env.local puis redémarrez l'application."
-      );
-      return;
-    }
 
     const nextTurns: ChatTurn[] = [...turns, { role: "user", content: text }];
     setTurns(nextTurns);
@@ -33,31 +25,16 @@ export default function AssistantIAPage() {
     setError(null);
     setSending(true);
     try {
-      const res = await fetch(OPENAI_CHAT_URL, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${key}`,
-        },
-        body: JSON.stringify({
-          model: "gpt-4o-mini",
-          messages: [
-            {
-              role: "system",
-              content:
-                "Tu es l'assistant de la plateforme Tawasol / REMESS. Tu aides les équipes sur les projets, la communication, le suivi des activités et la rédaction. Réponds en français, de façon concrète et concise.",
-            },
-            ...nextTurns.map((t) => ({ role: t.role, content: t.content })),
-          ],
-        }),
+      const json = await requestOpenAIChat({
+        messages: [
+          {
+            role: "system",
+            content:
+              "Tu es l'assistant de la plateforme Tawasol / REMESS. Tu aides les équipes sur les projets, la communication, le suivi des activités et la rédaction. Réponds en français, de façon concrète et concise.",
+          },
+          ...nextTurns.map((t) => ({ role: t.role, content: t.content })),
+        ],
       });
-      const json = (await res.json()) as {
-        error?: { message?: string };
-        choices?: { message?: { content?: string } }[];
-      };
-      if (!res.ok) {
-        throw new Error(json.error?.message || "L'assistant n'a pas pu répondre.");
-      }
       const answer = json.choices?.[0]?.message?.content?.trim() || "Réponse vide.";
       setTurns((prev) => [...prev, { role: "assistant", content: answer }]);
     } catch (e) {

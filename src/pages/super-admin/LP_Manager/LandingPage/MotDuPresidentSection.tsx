@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { UserRound } from "lucide-react";
+import { useLandingLocale } from "@/contexts/LandingLocaleContext";
 import {
   resolveMotDuPresidentSignatureFont,
   resolveMotDuPresidentSignatureSize,
@@ -19,7 +20,7 @@ function ScrollMouseIndicator({ visible }: { visible: boolean }) {
   return (
     <div
       className={cn(
-        "pointer-events-none absolute right-0 top-1/2 -translate-y-1/2 transition-opacity duration-300",
+        "pointer-events-none absolute end-0 top-1/2 -translate-y-1/2 transition-opacity duration-300",
         visible ? "opacity-100" : "opacity-0",
       )}
       aria-hidden
@@ -37,8 +38,10 @@ export function MotDuPresidentSection({ content, className }: MotDuPresidentSect
   const hasPosition = content.position.trim().length > 0;
   const hasMessage = content.messageText.trim().length > 0;
   const hasSignature = content.signature.trim().length > 0;
-  const messageDir = content.messageDirection === "rtl" ? "rtl" : "ltr";
-  const signatureDir = content.signatureDirection === "rtl" ? "rtl" : "ltr";
+  const { locale } = useLandingLocale();
+  const arabic = locale === "ar";
+  const messageDir = arabic || content.messageDirection === "rtl" ? "rtl" : "ltr";
+  const signatureDir = arabic || content.signatureDirection === "rtl" ? "rtl" : "ltr";
   const signatureFont = resolveMotDuPresidentSignatureFont(content.signatureFont);
   const signatureSize = resolveMotDuPresidentSignatureSize(content.signatureSize);
 
@@ -90,7 +93,7 @@ export function MotDuPresidentSection({ content, className }: MotDuPresidentSect
             )}
 
             {(hasName || hasPosition) && (
-              <header className="w-full max-w-[280px] space-y-1 text-center md:text-left" dir={messageDir}>
+              <header className="w-full max-w-[280px] space-y-1 text-center md:text-start" dir={messageDir}>
                 {hasName && (
                   <h2 className="text-2xl font-bold tracking-tight text-foreground md:text-3xl">
                     {content.presidentName}
@@ -105,7 +108,7 @@ export function MotDuPresidentSection({ content, className }: MotDuPresidentSect
 
           <div className="min-w-0 space-y-4 text-pretty">
             {hasMessage && (
-              <div className={cn("relative pr-7", MESSAGE_VIEWPORT_CLASS)}>
+              <div className={cn("relative pe-7", MESSAGE_VIEWPORT_CLASS)}>
                 <div
                   ref={scrollRef}
                   className="h-full overflow-y-auto overscroll-contain [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden"
@@ -113,7 +116,10 @@ export function MotDuPresidentSection({ content, className }: MotDuPresidentSect
                   aria-label="Mot du président — faire défiler pour lire la suite"
                 >
                   <div className="prose prose-neutral max-w-none dark:prose-invert" dir={messageDir}>
-                    <p className="whitespace-pre-wrap text-justify text-base leading-relaxed text-foreground md:text-lg">
+                    <p
+                      className="whitespace-pre-wrap text-justify text-base leading-relaxed text-foreground md:text-lg"
+                      dir={messageDir}
+                    >
                       {content.messageText}
                     </p>
                   </div>

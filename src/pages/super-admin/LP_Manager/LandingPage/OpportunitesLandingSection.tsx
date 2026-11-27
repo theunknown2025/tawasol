@@ -4,8 +4,10 @@ import { ArrowRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { fetchPublishedOpportunities } from "@/lib/opportunitiesApi";
 import { OpportunityCard } from "@/components/opportunities/OpportunityCard";
+import { useLandingLocale } from "@/contexts/LandingLocaleContext";
 
 export function OpportunitesLandingSection() {
+  const { t } = useLandingLocale();
   const { data: opportunities = [], isLoading } = useQuery({
     queryKey: ["opportunities", "published", 3],
     queryFn: () => fetchPublishedOpportunities(3),
@@ -20,21 +22,21 @@ export function OpportunitesLandingSection() {
         <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
           <div>
             <h2 className="text-2xl font-bold tracking-tight text-foreground md:text-3xl">
-              Nos opportunités
+              {t.opportunities.title}
             </h2>
             <p className="mt-2 max-w-xl text-muted-foreground">
-              Découvrez les dernières offres publiées par le REMESS.
+              {t.opportunities.intro}
             </p>
           </div>
           <Button asChild variant="outline" className="gap-2">
             <Link to="/opportunites">
-              Découvrir tous nos opportunités
-              <ArrowRight size={16} />
+              {t.opportunities.cta}
+              <ArrowRight size={16} className="rtl:rotate-180" />
             </Link>
           </Button>
         </div>
         {isLoading ? (
-          <p className="text-sm text-muted-foreground">Chargement…</p>
+          <p className="text-sm text-muted-foreground">{t.loading}</p>
         ) : (
           <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
             {opportunities.map((opp) => (

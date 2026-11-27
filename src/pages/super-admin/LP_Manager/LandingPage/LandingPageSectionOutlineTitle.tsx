@@ -20,6 +20,7 @@ import {
   UsersRound,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useLandingLocale } from "@/contexts/LandingLocaleContext";
 import type { LandingPageSectionLabel } from "./landingPageSectionLabels";
 
 /** Sections qui affichent un titre « cadre » au-dessus du bloc (comme l’aperçu éditeur). */
@@ -60,8 +61,10 @@ export function LandingPageSectionOutlineTitle({
   /** Texte sous le titre (ex. section Événements) */
   subtitle?: string;
 }) {
+  const { t } = useLandingLocale();
   const Icon = SECTION_TITLE_ICONS[label];
   const subtitleText = subtitle?.trim();
+  const title = t.sectionTitles[label];
   return (
     <>
       <h2
@@ -76,7 +79,7 @@ export function LandingPageSectionOutlineTitle({
           aria-hidden
         />
         <span className="border-b-[3px] border-transparent pb-1 transition-all duration-200 group-hover:border-primary group-hover:text-foreground">
-          {label}
+          {title}
         </span>
       </h2>
       {subtitleText ? (

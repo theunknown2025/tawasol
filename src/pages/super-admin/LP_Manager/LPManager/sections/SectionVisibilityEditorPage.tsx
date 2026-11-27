@@ -6,7 +6,7 @@ import { useLpLandingContent } from "../../LpLandingContentContext";
 import { SectionVisibilityManager } from "../SectionVisibilityManager";
 
 export default function SectionVisibilityEditorPage() {
-  const { sectionVisibility, persistSectionVisibility } = useLpLandingContent();
+  const { sectionVisibility, sectionOrder, persistSectionVisibility } = useLpLandingContent();
   const [previewOpen, setPreviewOpen] = useState(false);
 
   return (
@@ -41,6 +41,7 @@ export default function SectionVisibilityEditorPage() {
         <h2 className="mb-4 text-lg font-semibold text-foreground">Sections</h2>
         <SectionVisibilityManager
           value={sectionVisibility}
+          order={sectionOrder}
           onChange={persistSectionVisibility}
         />
       </div>

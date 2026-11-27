@@ -3,8 +3,10 @@ import { Link } from "react-router-dom";
 import { CalendarDays } from "lucide-react";
 import { fetchLandingEvenements } from "@/lib/eventsApi";
 import { Button } from "@/components/ui/button";
+import { useLandingLocale } from "@/contexts/LandingLocaleContext";
 
 export function NosEvenementsSection() {
+  const { locale, t } = useLandingLocale();
   const { data: events = [], isLoading } = useQuery({
     queryKey: ["landing", "nos-evenements", "public"],
     queryFn: fetchLandingEvenements,
@@ -14,7 +16,7 @@ export function NosEvenementsSection() {
   if (isLoading) {
     return (
       <div className="mx-auto w-full max-w-6xl px-4 py-8 text-sm text-muted-foreground lg:px-8">
-        Chargement des evenements...
+        {t.events.loading}
       </div>
     );
   }
@@ -22,7 +24,7 @@ export function NosEvenementsSection() {
   if (events.length === 0) {
     return (
       <div className="mx-auto w-full max-w-6xl px-4 py-8 text-sm text-muted-foreground lg:px-8">
-        Aucun evenement publie pour le moment.
+        {t.events.empty}
       </div>
     );
   }
@@ -50,10 +52,10 @@ export function NosEvenementsSection() {
             <div className="space-y-2 p-4">
               <h3 className="line-clamp-2 font-semibold">{event.titre}</h3>
               <p className="line-clamp-3 text-sm text-muted-foreground">
-                {event.description || "Description a venir"}
+                {event.description || t.events.descriptionSoon}
               </p>
               <p className="text-xs text-muted-foreground">
-                {event.createdAt.toLocaleDateString("fr-FR")}
+                {event.createdAt.toLocaleDateString(locale === "ar" ? "ar-MA" : "fr-FR")}
               </p>
             </div>
           </Link>
@@ -61,7 +63,7 @@ export function NosEvenementsSection() {
       </div>
       <div className="mt-10 flex justify-center">
         <Button asChild size="lg" className="min-w-[16rem] gap-2">
-          <Link to="/events">Naviguer les evenements</Link>
+          <Link to="/events">{t.events.cta}</Link>
         </Button>
       </div>
     </div>

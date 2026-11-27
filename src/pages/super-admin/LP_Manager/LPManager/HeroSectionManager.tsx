@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { ImagePlus, Link2, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, ImagePlus, Link2, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -36,6 +36,15 @@ type HeroSectionManagerProps = {
 
 function patchSlide(slides: HeroSlide[], index: number, partial: Partial<HeroSlide>): HeroSlide[] {
   return slides.map((s, i) => (i === index ? { ...s, ...partial } : s));
+}
+
+function moveSlide(slides: HeroSlide[], index: number, direction: -1 | 1): HeroSlide[] {
+  const target = index + direction;
+  if (target < 0 || target >= slides.length) return slides;
+  const next = slides.slice();
+  const [item] = next.splice(index, 1);
+  next.splice(target, 0, item);
+  return next;
 }
 
 function SlideForm({
@@ -482,8 +491,8 @@ export function HeroSectionManager({ value, onChange }: HeroSectionManagerProps)
           </SelectContent>
         </Select>
         <p className="text-xs text-muted-foreground">
-          Chaque diapositive apparaît dans l’accordéon ci-dessous ; le nombre d’entrées suit ce
-          réglage.
+          Chaque diapositive apparaît dans l’accordéon ci-dessous. Les flèches de l’en-tête
+          changent la priorité : la première diapositive s’affiche en premier.
         </p>
       </div>
 
@@ -536,7 +545,41 @@ export function HeroSectionManager({ value, onChange }: HeroSectionManagerProps)
         <Accordion type="single" collapsible defaultValue={defaultAccordion} className="w-full">
           {value.slides.map((slide, index) => (
             <AccordionItem key={slide.id} value={slide.id}>
-              <AccordionTrigger className="text-left hover:no-underline">
+              <AccordionTrigger
+                className="text-left hover:no-underline"
+                aside={
+                  <span className="flex items-center">
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      className="h-7 w-7 text-muted-foreground"
+                      disabled={index === 0}
+                      aria-label={`Monter la priorité de la diapositive ${index + 1}`}
+                      title="Monter"
+                      onClick={() =>
+                        onChange({ ...value, slides: moveSlide(value.slides, index, -1) })
+                      }
+                    >
+                      <ArrowUp className="h-4 w-4" aria-hidden />
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      className="h-7 w-7 text-muted-foreground"
+                      disabled={index === value.slides.length - 1}
+                      aria-label={`Descendre la priorité de la diapositive ${index + 1}`}
+                      title="Descendre"
+                      onClick={() =>
+                        onChange({ ...value, slides: moveSlide(value.slides, index, 1) })
+                      }
+                    >
+                      <ArrowDown className="h-4 w-4" aria-hidden />
+                    </Button>
+                  </span>
+                }
+              >
                 <span className="flex min-w-0 flex-1 items-center gap-2">
                   <span className="shrink-0 rounded-md bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground">
                     {index + 1}

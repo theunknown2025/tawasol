@@ -25,6 +25,7 @@ export function LandingPagePreviewer({ open, onOpenChange }: LandingPagePreviewe
     contacterNous,
     footer,
     sectionVisibility,
+    sectionOrder,
   } = useLpLandingContent();
   useEffect(() => {
     if (!open) return;
@@ -81,6 +82,7 @@ export function LandingPagePreviewer({ open, onOpenChange }: LandingPagePreviewe
           contacterNous={contacterNous}
           footer={footer}
           sectionVisibility={sectionVisibility}
+          sectionOrder={sectionOrder}
           showSectionOutline
         />
       </div>

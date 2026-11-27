@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { ShareResourceMenu } from "@/components/public/ShareResourceMenu";
 import { buildLibraryBookShareUrl } from "@/lib/shareLinks";
 import { fetchArticlesHighlightBooks, type PublicLibraryBook } from "@/lib/publicLibraryBooksApi";
+import { useLandingLocale } from "@/contexts/LandingLocaleContext";
 
 function ArticleBookCard({ book }: { book: PublicLibraryBook }) {
   return (
@@ -52,6 +53,7 @@ type ArticlesSectionProps = {
 };
 
 export function ArticlesSection({ hidePageTitle = false }: ArticlesSectionProps) {
+  const { t } = useLandingLocale();
   const { data: books = [], isLoading } = useQuery({
     queryKey: ["articles-highlight", 3],
     queryFn: () => fetchArticlesHighlightBooks(3),
@@ -68,9 +70,9 @@ export function ArticlesSection({ hidePageTitle = false }: ArticlesSectionProps)
               <Library className="h-7 w-7 md:h-8 md:w-8" aria-hidden />
             </span>
           </div>
-          <h2 className="text-2xl font-bold tracking-tight text-foreground md:text-3xl">Bibliothèque</h2>
+          <h2 className="text-2xl font-bold tracking-tight text-foreground md:text-3xl">{t.sectionTitles.Bibliothèque}</h2>
           <p className="mt-2 text-sm text-muted-foreground md:text-base">
-            Consulter une bibliothèque riche en ouvrages et publications.
+            {t.subtitles.library}
           </p>
           <p className="mt-2 text-xs text-muted-foreground md:text-sm">
             Aperçu des trois dernières ressources publiées.
@@ -78,8 +80,7 @@ export function ArticlesSection({ hidePageTitle = false }: ArticlesSectionProps)
         </header>
       ) : (
         <p className="mx-auto mb-8 max-w-2xl text-center text-sm text-muted-foreground md:mb-10 md:text-base">
-          Les trois dernières ressources enregistrées dans la bibliothèque (visibles publiquement une fois
-          publiées).
+          {t.library.latest}
         </p>
       )}
 
@@ -104,7 +105,7 @@ export function ArticlesSection({ hidePageTitle = false }: ArticlesSectionProps)
 
       <div className="flex flex-col items-center justify-center gap-3 sm:flex-row">
         <Button asChild size="lg" className="min-w-[14rem] gap-2">
-          <Link to="/bibliotheque">Voir la bibliothèque</Link>
+          <Link to="/bibliotheque">{t.library.cta}</Link>
         </Button>
       </div>
     </div>

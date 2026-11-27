@@ -2,6 +2,7 @@ import { Mail, MapPin, MessageCircle, Phone } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { buildGoogleMapsEmbedSrc, parseLatLngFromGoogleMapsUrl } from "@/lib/googleMapsCoords";
 import { cn } from "@/lib/utils";
+import { useLandingLocale } from "@/contexts/LandingLocaleContext";
 import {
   DEFAULT_CONTACTER_NOUS_CONTENT,
   type ContacterNousContent,
@@ -34,6 +35,7 @@ export function ContacterNousSection({
   content = DEFAULT_CONTACTER_NOUS_CONTENT,
   className,
 }: ContacterNousSectionProps) {
+  const { t } = useLandingLocale();
   const address = content.address.trim();
   const phone = content.phone.trim();
   const whatsapp = content.whatsapp.trim();
@@ -68,14 +70,14 @@ export function ContacterNousSection({
       ) : (
         <div className="grid gap-8 lg:grid-cols-2 lg:items-stretch lg:gap-10">
           <div className="space-y-6 rounded-2xl border border-border bg-card p-6 shadow-sm">
-            <h3 className="text-lg font-semibold text-foreground">Coordonnées</h3>
+            <h3 className="text-lg font-semibold text-foreground">{t.contact.details}</h3>
             <ul className="space-y-5 text-sm">
               {address ? (
                 <li className="flex gap-3">
                   <MapPin className="mt-0.5 h-5 w-5 shrink-0 text-primary" aria-hidden />
                   <div>
                     <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-                      Adresse
+                      {t.contact.address}
                     </p>
                     <p className="mt-1 whitespace-pre-line text-foreground">{address}</p>
                   </div>
@@ -86,11 +88,12 @@ export function ContacterNousSection({
                   <Phone className="mt-0.5 h-5 w-5 shrink-0 text-primary" aria-hidden />
                   <div>
                     <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-                      Téléphone
+                      {t.contact.phone}
                     </p>
                     {telHref(phone) ? (
                       <a
                         href={telHref(phone)!}
+                        dir="ltr"
                         className="mt-1 block font-medium text-primary underline-offset-4 hover:underline"
                       >
                         {phone}
@@ -113,6 +116,7 @@ export function ContacterNousSection({
                         href={whatsappHref(whatsapp)!}
                         target="_blank"
                         rel="noopener noreferrer"
+                        dir="ltr"
                         className="mt-1 block font-medium text-primary underline-offset-4 hover:underline"
                       >
                         {whatsapp}
@@ -128,11 +132,12 @@ export function ContacterNousSection({
                   <Mail className="mt-0.5 h-5 w-5 shrink-0 text-primary" aria-hidden />
                   <div>
                     <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-                      E-mail
+                      {t.contact.email}
                     </p>
                     {mailtoHref(email) ? (
                       <a
                         href={mailtoHref(email)!}
+                        dir="ltr"
                         className="mt-1 block font-medium text-primary underline-offset-4 hover:underline"
                       >
                         {email}
@@ -150,7 +155,7 @@ export function ContacterNousSection({
                   </p>
                   <Button variant="outline" size="sm" className="w-fit" asChild>
                     <a href={mapsUrl.startsWith("http") ? mapsUrl : `https://${mapsUrl}`} target="_blank" rel="noopener noreferrer">
-                      Ouvrir dans Google Maps
+                      {t.contact.openMaps}
                     </a>
                   </Button>
                 </li>
@@ -161,7 +166,7 @@ export function ContacterNousSection({
           <div className="flex min-h-[16rem] flex-col overflow-hidden rounded-2xl border border-border bg-muted/30 shadow-sm ring-1 ring-border/40">
             {embedSrc ? (
               <iframe
-                title="Carte Google Maps"
+                title={t.contact.mapTitle}
                 src={embedSrc}
                 className="h-full min-h-[16rem] w-full flex-1 border-0 lg:min-h-[20rem]"
                 loading="lazy"
@@ -179,7 +184,7 @@ export function ContacterNousSection({
                 {mapsUrl ? (
                   <Button variant="outline" size="sm" asChild>
                     <a href={mapsUrl.startsWith("http") ? mapsUrl : `https://${mapsUrl}`} target="_blank" rel="noopener noreferrer">
-                      Ouvrir le lien fourni
+                      {t.contact.openLink}
                     </a>
                   </Button>
                 ) : null}

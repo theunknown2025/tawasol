@@ -15,6 +15,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
+import { useLandingLocale } from "@/contexts/LandingLocaleContext";
 import {
   DEFAULT_GALERIE_CONTENT,
   type GalerieContent,
@@ -43,12 +44,13 @@ function flattenImages(
 }
 
 function GalerieSliderView({ images }: { images: FlatImage[] }) {
+  const { t } = useLandingLocale();
   const [lightbox, setLightbox] = useState<FlatImage | null>(null);
 
   if (images.length === 0) {
     return (
       <p className="rounded-xl border border-dashed border-border py-14 text-center text-sm text-muted-foreground">
-        Aucune photo à afficher pour cette sélection.
+        {t.gallery.emptySelection}
       </p>
     );
   }
@@ -103,12 +105,13 @@ function GalerieSliderView({ images }: { images: FlatImage[] }) {
 }
 
 function GalerieCatalogueView({ images }: { images: FlatImage[] }) {
+  const { t } = useLandingLocale();
   const [lightbox, setLightbox] = useState<FlatImage | null>(null);
 
   if (images.length === 0) {
     return (
       <p className="rounded-xl border border-dashed border-border py-14 text-center text-sm text-muted-foreground">
-        Aucune photo à afficher pour cette sélection.
+        {t.gallery.emptySelection}
       </p>
     );
   }
@@ -161,12 +164,13 @@ function collageSpanClass(index: number): string {
 }
 
 function GalerieCollageView({ images }: { images: FlatImage[] }) {
+  const { t } = useLandingLocale();
   const [lightbox, setLightbox] = useState<FlatImage | null>(null);
 
   if (images.length === 0) {
     return (
       <p className="rounded-xl border border-dashed border-border py-14 text-center text-sm text-muted-foreground">
-        Aucune photo à afficher pour cette sélection.
+        {t.gallery.emptySelection}
       </p>
     );
   }
@@ -279,18 +283,19 @@ export function GalerieSection({
   content = DEFAULT_GALERIE_CONTENT,
   className,
 }: GalerieSectionProps) {
+  const { t } = useLandingLocale();
   const catalogues = content.catalogues ?? [];
   const [activeTab, setActiveTab] = useState<string>(ALL_PHOTOS_TAB);
 
   const tabs = useMemo(() => {
-    const items: { id: string; label: string }[] = [{ id: ALL_PHOTOS_TAB, label: "Tous nos photos" }];
+    const items: { id: string; label: string }[] = [{ id: ALL_PHOTOS_TAB, label: t.gallery.allPhotos }];
     for (const cat of catalogues) {
       if (cat.name.trim() || cat.images.some((i) => i.imageUrl.trim())) {
-        items.push({ id: cat.id, label: cat.name.trim() || "Catalogue" });
+        items.push({ id: cat.id, label: cat.name.trim() || t.gallery.catalogue });
       }
     }
     return items;
-  }, [catalogues]);
+  }, [catalogues, t.gallery.allPhotos, t.gallery.catalogue]);
 
   const activeCatalogueDescription = useMemo(() => {
     if (activeTab === ALL_PHOTOS_TAB) return null;
@@ -314,14 +319,14 @@ export function GalerieSection({
 
       {catalogues.length === 0 ? (
         <p className="rounded-xl border border-dashed border-border py-14 text-center text-sm text-muted-foreground">
-          Aucun catalogue photo pour l’instant. Configurez la galerie depuis l’éditeur LP.
+          {t.gallery.emptyCatalogues}
         </p>
       ) : (
         <>
           <div
             className="mb-6 flex flex-wrap justify-center gap-2 md:mb-8"
             role="tablist"
-            aria-label="Catégories de la galerie"
+            aria-label={t.gallery.categories}
           >
             {tabs.map((tab) => (
               <button

@@ -2,15 +2,18 @@ import { Building2, MapPinned, Sprout, Users, type LucideIcon } from "lucide-rea
 import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { useLandingLocale } from "@/contexts/LandingLocaleContext";
 import { BarometreIllustration } from "./BarometreIllustration";
 
 type Props = {
   hideMainTitle?: boolean;
 };
 
+type StatKey = "cooperatives" | "members" | "turnover" | "regions";
+
 type StatDef = {
   value: string;
-  label: string;
+  key: StatKey;
   Icon: LucideIcon;
   hoverTone: string;
 };
@@ -19,36 +22,32 @@ type StatDef = {
 const STATS: StatDef[] = [
   {
     value: "31 892",
-    label: "Coopératives",
+    key: "cooperatives",
     Icon: Building2,
     hoverTone: "group-hover:text-[#8f3119]",
   },
   {
     value: "760 000",
-    label: "Membres",
+    key: "members",
     Icon: Users,
     hoverTone: "group-hover:text-[#c45c26]",
   },
   {
     value: "10,8 Md",
-    label: "CA estimé (MAD)",
+    key: "turnover",
     Icon: Sprout,
     hoverTone: "group-hover:text-[#2f6b4f]",
   },
   {
     value: "12",
-    label: "Régions couvertes",
+    key: "regions",
     Icon: MapPinned,
     hoverTone: "group-hover:text-[#1e5a8a]",
   },
 ];
 
-const descriptionParagraphs = [
-  "Le baromètre REMESS rassemble les indicateurs clés du secteur coopératif marocain : densités territoriales, filières d’activité, profils des membres et évolution du chiffre d’affaires.",
-  "Des données pour mieux comprendre, valoriser et accompagner les coopératives — un levier de développement durable pour des territoires plus inclusifs.",
-];
-
 export function BarometreDonneesLandingSection({ hideMainTitle = false }: Props) {
+  const { t } = useLandingLocale();
   return (
     <div
       className={cn(
@@ -61,9 +60,9 @@ export function BarometreDonneesLandingSection({ hideMainTitle = false }: Props)
           <CopyBlock hideMainTitle={hideMainTitle} />
 
           <ul className="flex w-full flex-row items-stretch justify-between gap-1 sm:gap-2">
-            {STATS.map(({ value, label, Icon, hoverTone }) => (
+            {STATS.map(({ value, key, Icon, hoverTone }) => (
               <li
-                key={label}
+                key={key}
                 className="group carto-stat-item flex min-w-0 flex-1 flex-col items-center justify-center gap-1.5 px-0.5 py-2 text-center sm:gap-2 sm:px-1 sm:py-3"
               >
                 <span
@@ -84,7 +83,7 @@ export function BarometreDonneesLandingSection({ hideMainTitle = false }: Props)
                   {value}
                 </p>
                 <p className="text-[0.6rem] font-semibold leading-snug text-muted-foreground transition-colors duration-300 group-hover:text-foreground sm:text-[0.7rem] md:text-xs">
-                  {label}
+                    {t.barometer.stats[key]}
                 </p>
               </li>
             ))}
@@ -92,7 +91,7 @@ export function BarometreDonneesLandingSection({ hideMainTitle = false }: Props)
 
           <div>
             <Button asChild size="lg" className="min-w-[220px] rounded-full px-8">
-              <Link to="/barometre">Découvrir notre baromètre</Link>
+              <Link to="/barometre">{t.barometer.cta}</Link>
             </Button>
           </div>
         </div>
@@ -104,15 +103,16 @@ export function BarometreDonneesLandingSection({ hideMainTitle = false }: Props)
 }
 
 function CopyBlock({ hideMainTitle }: { hideMainTitle: boolean }) {
+  const { t } = useLandingLocale();
   return (
-    <div className="space-y-3 text-left">
+    <div className="space-y-3 text-start">
       {!hideMainTitle ? (
         <h2 className="text-balance text-2xl font-bold tracking-tight text-foreground md:text-3xl">
-          Baromètre
+          {t.sectionTitles.Baromètre}
         </h2>
       ) : null}
       <div className="space-y-3 text-pretty text-base leading-relaxed text-muted-foreground md:text-[1.05rem]">
-        {descriptionParagraphs.map((p) => (
+        {t.barometer.paragraphs.map((p) => (
           <p key={p}>{p}</p>
         ))}
       </div>

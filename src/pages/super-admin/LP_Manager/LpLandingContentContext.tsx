@@ -24,13 +24,15 @@ import {
   upsertLpLandingMotDuPresident,
   upsertLpLandingRemessEnChiffres,
 } from "@/lib/lpLandingSectionsDb";
+import type { LandingPageSectionLabel } from "./LandingPage/landingPageSectionLabels";
 import {
+  createDefaultSectionOrder,
   createDefaultSectionVisibility,
   PUBLIC_LANDING_ALL_SECTIONS_QUERY_KEY,
   PUBLIC_LANDING_VISIBILITY_QUERY_KEY,
   type LandingSectionVisibilityMap,
 } from "@/lib/lpLandingSectionVisibility";
-import { upsertLpLandingSectionVisibility } from "@/lib/lpLandingSectionVisibilityApi";
+import { upsertLpLandingSectionSettings } from "@/lib/lpLandingSectionVisibilityApi";
 import {
   DEFAULT_A_PROPOS_REMESS_CONTENT,
   DEFAULT_EQUIPE_REMESS_CONTENT,
@@ -146,6 +148,9 @@ type LpLandingContentValue = {
   ) => void;
   /** Persiste immédiatement la carte de visibilité et rafraîchit la page publique. */
   persistSectionVisibility: (next: LandingSectionVisibilityMap) => Promise<void>;
+  /** Même ordre que les sections de la landing. */
+  sectionOrder: LandingPageSectionLabel[];
+  persistSectionOrder: (next: readonly LandingPageSectionLabel[]) => Promise<void>;
 };
 
 const LpLandingContentContext = createContext<LpLandingContentValue | null>(null);
@@ -182,6 +187,9 @@ export function LpLandingContentProvider({ children }: { children: ReactNode }) 
   const [sectionVisibility, setSectionVisibilityState] = useState<LandingSectionVisibilityMap>(
     createDefaultSectionVisibility,
   );
+  const [sectionOrder, setSectionOrderState] = useState<LandingPageSectionLabel[]>(
+    createDefaultSectionOrder,
+  );
 
   const loadFromDb = useCallback(async () => {
     setLpLandingLoadError(null);
@@ -200,6 +208,7 @@ export function LpLandingContentProvider({ children }: { children: ReactNode }) 
       setContacterNousState(merged.contacterNous);
       setFooterState(merged.footer);
       setSectionVisibilityState(merged.sectionVisibility);
+      setSectionOrderState(merged.sectionOrder);
     } catch (e) {
       const msg = formatCaughtError(e);
       setLpLandingLoadError(msg);
@@ -247,7 +256,7 @@ export function LpLandingContentProvider({ children }: { children: ReactNode }) 
         upsertLpLandingGalerie(galerie),
         upsertLpLandingContacterNous(contacterNous),
         upsertLpLandingFooter(footer),
-        upsertLpLandingSectionVisibility(sectionVisibility),
+        upsertLpLandingSectionSettings(sectionVisibility, sectionOrder),
       ]);
       invalidatePublicLandingQueries();
       toast.success("Modifications enregistrées", {
@@ -275,6 +284,7 @@ export function LpLandingContentProvider({ children }: { children: ReactNode }) 
     contacterNous,
     footer,
     sectionVisibility,
+    sectionOrder,
     invalidatePublicLandingQueries,
   ]);
 
@@ -376,8 +386,9 @@ export function LpLandingContentProvider({ children }: { children: ReactNode }) 
       const previous = sectionVisibility;
       setSectionVisibilityState(next);
       try {
-        const saved = await upsertLpLandingSectionVisibility(next);
-        setSectionVisibilityState(saved);
+        const saved = await upsertLpLandingSectionSettings(next, sectionOrder);
+        setSectionVisibilityState(saved.visibility);
+        setSectionOrderState(saved.order);
         invalidatePublicLandingQueries();
         toast.success("Visibilité mise à jour", {
           description: "La page d’accueil et le menu Accueil ont été actualisés.",
@@ -389,7 +400,26 @@ export function LpLandingContentProvider({ children }: { children: ReactNode }) 
         throw e;
       }
     },
-    [invalidatePublicLandingQueries, sectionVisibility],
+    [invalidatePublicLandingQueries, sectionOrder, sectionVisibility],
+  );
+
+  const persistSectionOrder = useCallback(
+    async (next: readonly LandingPageSectionLabel[]) => {
+      const previous = sectionOrder;
+      setSectionOrderState([...next]);
+      try {
+        const saved = await upsertLpLandingSectionSettings(sectionVisibility, next);
+        setSectionVisibilityState(saved.visibility);
+        setSectionOrderState(saved.order);
+        invalidatePublicLandingQueries();
+      } catch (e) {
+        setSectionOrderState(previous);
+        const msg = formatCaughtError(e);
+        toast.error("Ordre non enregistré", { description: msg });
+        throw e;
+      }
+    },
+    [invalidatePublicLandingQueries, sectionOrder, sectionVisibility],
   );
 
   const value = useMemo(
@@ -426,6 +456,8 @@ export function LpLandingContentProvider({ children }: { children: ReactNode }) 
       sectionVisibility,
       setSectionVisibility,
       persistSectionVisibility,
+      sectionOrder,
+      persistSectionOrder,
     }),
     [
       lpLandingReady,
@@ -460,6 +492,8 @@ export function LpLandingContentProvider({ children }: { children: ReactNode }) 
       sectionVisibility,
       setSectionVisibility,
       persistSectionVisibility,
+      sectionOrder,
+      persistSectionOrder,
     ],
   );
 

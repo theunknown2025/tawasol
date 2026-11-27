@@ -10,12 +10,17 @@ import { LANDING_VERTICAL_NAV_SECTIONS } from "./landingVerticalNavConfig";
 import type { HeaderContent } from "../types";
 import type { LandingPageSectionLabel } from "./landingPageSectionLabels";
 import {
+  createDefaultSectionOrder,
   createDefaultSectionVisibility,
   isLandingSectionVisible,
+  orderLandingLabels,
   type LandingSectionVisibilityMap,
 } from "@/lib/lpLandingSectionVisibility";
 import { usePublicLpSectionVisibility } from "@/hooks/usePublicLpSectionVisibility";
 import { useAuth } from "@/contexts/AuthContext";
+import { useLandingLocale } from "@/contexts/LandingLocaleContext";
+import { LanguageSwitcher } from "@/components/public/LanguageSwitcher";
+import type { LandingCopy } from "@/i18n/landingCopy";
 import { getDashboardPath } from "@/lib/supabase";
 import { cn } from "@/lib/utils";
 
@@ -33,16 +38,18 @@ type HeaderSectionProps = {
   positionMode?: "sticky" | "viewport-fixed";
   /** Filtre le mega-menu Accueil et les liens d’ancrage selon la visibilité des sections. */
   sectionVisibility?: LandingSectionVisibilityMap;
+  /** Ordre des sections, partagé avec la landing et l’éditeur. */
+  sectionOrder?: LandingPageSectionLabel[];
 };
 
 const PUBLIC_SITE_NAV = [
-  { to: "/", label: "Accueil", end: true, hasSectionsMenu: true },
-  { to: "/events", label: "Events" },
-  { to: "/bibliotheque", label: "Bibliothèque" },
-  { to: "/cartographie", label: "Cartographie" },
-  { to: "/barometre", label: "Baromètre" },
-  { to: "/opportunites", label: "Opportunités" },
-  { to: "/projets", label: "Projets" },
+  { to: "/", labelKey: "home", end: true, hasSectionsMenu: true },
+  { to: "/events", labelKey: "events" },
+  { to: "/bibliotheque", labelKey: "library" },
+  { to: "/cartographie", labelKey: "map" },
+  { to: "/barometre", labelKey: "barometer" },
+  { to: "/opportunites", labelKey: "opportunities" },
+  { to: "/projets", labelKey: "projects" },
 ] as const;
 
 type NavLayout = "inline" | "stacked";
@@ -72,15 +79,26 @@ function AccueilSectionsMegaMenu({
   onSelect,
   className,
   sectionVisibility,
+  sectionOrder,
 }: {
   onSelect: (anchorId: string) => void;
   className?: string;
   sectionVisibility?: LandingSectionVisibilityMap;
+  sectionOrder?: LandingPageSectionLabel[];
 }) {
   const visibility = sectionVisibility ?? createDefaultSectionVisibility();
-  const items = LANDING_VERTICAL_NAV_SECTIONS.filter(({ sectionLabel }) =>
-    isLandingSectionVisible(visibility, sectionLabel),
-  );
+  const order = sectionOrder ?? createDefaultSectionOrder();
+  const { t } = useLandingLocale();
+  const items = orderLandingLabels(
+    LANDING_VERTICAL_NAV_SECTIONS.filter(({ sectionLabel }) =>
+      isLandingSectionVisible(visibility, sectionLabel),
+    ).map((item) => item.sectionLabel),
+    order,
+  )
+    .map((sectionLabel) =>
+      LANDING_VERTICAL_NAV_SECTIONS.find((item) => item.sectionLabel === sectionLabel),
+    )
+    .filter((item): item is (typeof LANDING_VERTICAL_NAV_SECTIONS)[number] => Boolean(item));
 
   if (items.length === 0) return null;
 
@@ -88,18 +106,20 @@ function AccueilSectionsMegaMenu({
     <div
       className={cn("grid gap-x-6 gap-y-1 sm:grid-cols-2 lg:grid-cols-3", className)}
       role="menu"
-      aria-label="Sections de l’accueil"
+      aria-label={t.nav.homeSections}
     >
-      {items.map(({ anchorId, label, icon: Icon }) => (
+      {items.map(({ anchorId, sectionLabel, icon: Icon }) => (
         <button
           key={anchorId}
           type="button"
           role="menuitem"
           onClick={() => onSelect(anchorId)}
-          className="group/item flex items-center gap-2.5 rounded-md px-2 py-2 text-left text-sm text-foreground transition-colors hover:bg-muted/60"
+          className="group/item flex items-center gap-2.5 rounded-md px-2 py-2 text-start text-sm text-foreground transition-colors hover:bg-muted/60"
         >
           <Icon className="h-4 w-4 shrink-0 text-primary" aria-hidden />
-          <span className="underline-offset-4 group-hover/item:underline">{label}</span>
+          <span className="underline-offset-4 group-hover/item:underline">
+            {sectionLabel === "Hero" ? t.nav.home : t.sectionTitles[sectionLabel]}
+          </span>
         </button>
       ))}
     </div>
@@ -112,14 +132,17 @@ function AccueilNavItem({
   menuOpen,
   onMenuOpenChange,
   sectionVisibility,
+  sectionOrder,
 }: {
   layout: NavLayout;
   onNavigate?: () => void;
   menuOpen?: boolean;
   onMenuOpenChange?: (open: boolean) => void;
   sectionVisibility?: LandingSectionVisibilityMap;
+  sectionOrder?: LandingPageSectionLabel[];
 }) {
   const [mobileOpen, setMobileOpen] = useState(false);
+  const { t } = useLandingLocale();
   const stacked = layout === "stacked";
 
   if (stacked) {
@@ -129,6 +152,7 @@ function AccueilNavItem({
         mobileOpen={mobileOpen}
         setMobileOpen={setMobileOpen}
         sectionVisibility={sectionVisibility}
+        sectionOrder={sectionOrder}
       />
     );
   }
@@ -154,7 +178,7 @@ function AccueilNavItem({
           )
         }
       >
-        Accueil
+        {t.nav.home}
         <ChevronDown
           className={cn("h-3.5 w-3.5 opacity-70 transition-transform", menuOpen && "rotate-180")}
           aria-hidden
@@ -169,13 +193,16 @@ function AccueilNavItemStacked({
   mobileOpen,
   setMobileOpen,
   sectionVisibility,
+  sectionOrder,
 }: {
   onNavigate?: () => void;
   mobileOpen: boolean;
   setMobileOpen: Dispatch<SetStateAction<boolean>>;
   sectionVisibility?: LandingSectionVisibilityMap;
+  sectionOrder?: LandingPageSectionLabel[];
 }) {
   const goToSection = useGoToLandingSection(onNavigate);
+  const { t } = useLandingLocale();
 
   return (
     <div className="flex flex-col gap-1">
@@ -193,13 +220,13 @@ function AccueilNavItemStacked({
             )
           }
         >
-          Accueil
+          {t.nav.home}
         </NavLink>
         <button
           type="button"
           className="inline-flex h-auto w-10 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
           aria-expanded={mobileOpen}
-          aria-label={mobileOpen ? "Masquer les sections Accueil" : "Afficher les sections Accueil"}
+          aria-label={mobileOpen ? t.nav.hideHomeSections : t.nav.showHomeSections}
           onClick={() => setMobileOpen((open) => !open)}
         >
           <ChevronDown
@@ -214,6 +241,7 @@ function AccueilNavItemStacked({
             onSelect={goToSection}
             className="grid-cols-1"
             sectionVisibility={sectionVisibility}
+            sectionOrder={sectionOrder}
           />
         </div>
       ) : null}
@@ -228,6 +256,7 @@ function PublicSiteNavLinks({
   accueilMenuOpen,
   onAccueilMenuOpenChange,
   sectionVisibility,
+  sectionOrder,
 }: {
   layout: NavLayout;
   className?: string;
@@ -235,8 +264,10 @@ function PublicSiteNavLinks({
   accueilMenuOpen?: boolean;
   onAccueilMenuOpenChange?: (open: boolean) => void;
   sectionVisibility?: LandingSectionVisibilityMap;
+  sectionOrder?: LandingPageSectionLabel[];
 }) {
   const stacked = layout === "stacked";
+  const { t } = useLandingLocale();
   return (
     <nav
       className={cn(
@@ -245,7 +276,7 @@ function PublicSiteNavLinks({
           : "max-w-full flex-1 flex-wrap items-center justify-center gap-1 sm:gap-2 md:px-2",
         className,
       )}
-      aria-label="Navigation du site"
+      aria-label={t.nav.site}
     >
       {PUBLIC_SITE_NAV.map((item) => {
         if ("hasSectionsMenu" in item && item.hasSectionsMenu) {
@@ -257,13 +288,15 @@ function PublicSiteNavLinks({
               menuOpen={accueilMenuOpen}
               onMenuOpenChange={onAccueilMenuOpenChange}
               sectionVisibility={sectionVisibility}
+              sectionOrder={sectionOrder}
             />
           );
         }
-        const { to, label, ...rest } = item;
+        const { to, labelKey, ...rest } = item;
+        const label = t.nav[labelKey];
         return (
           <NavLink
-            key={`${to}-${label}`}
+            key={`${to}-${labelKey}`}
             to={to}
             end={"end" in rest && Boolean(rest.end)}
             onClick={onNavigate}
@@ -285,14 +318,11 @@ function PublicSiteNavLinks({
   );
 }
 
-function navLabelShort(label: LandingPageSectionLabel): string {
-  if (label === "REMESS en chiffres") return "Chiffres";
-  if (label === "À propos du REMESS") return "À propos";
-  if (label === "Conseil Administrative REMESS") return "Conseil";
-  if (label === "Équipe") return "Équipe";
-  if (label === "Mot du président") return "Mot du président";
-  if (label === "Contacter nous") return "Contact";
-  return label;
+function navLabelShort(label: LandingPageSectionLabel, t: LandingCopy): string {
+  if (label in t.sectionShort) {
+    return t.sectionShort[label as keyof LandingCopy["sectionShort"]];
+  }
+  return t.sectionTitles[label];
 }
 
 function MemberSpaceButton({
@@ -306,13 +336,14 @@ function MemberSpaceButton({
 }) {
   const { user, profile, loading } = useAuth();
   const stacked = layout === "stacked";
+  const { t } = useLandingLocale();
   const isLoggedIn = Boolean(user && profile && profile.is_active !== false);
   const displayName =
     profile?.full_name?.trim() ||
     user?.email?.trim() ||
     null;
   const label =
-    !loading && isLoggedIn && displayName ? displayName : "Espace Membre";
+    !loading && isLoggedIn && displayName ? displayName : t.nav.memberSpace;
   const href = isLoggedIn && profile ? getDashboardPath(profile.role) : hrefWhenLoggedOut;
 
   return (
@@ -324,7 +355,7 @@ function MemberSpaceButton({
           : "items-center justify-center gap-2 sm:justify-end md:ml-auto md:pl-2",
         className,
       )}
-      aria-label="Espace membre"
+      aria-label={t.nav.memberSpaceNav}
     >
       <Link
         to={href}
@@ -363,6 +394,7 @@ export function HeaderSection({
   showPublicSiteNav = false,
   positionMode = "sticky",
   sectionVisibility: sectionVisibilityProp,
+  sectionOrder: sectionOrderProp,
 }: HeaderSectionProps) {
   const hasLogo = content.showLogo && content.logoUrl.trim().length > 0;
   /** Sur le chrome public, toujours afficher Espace Membre (indépendamment du toggle CMS). */
@@ -370,18 +402,25 @@ export function HeaderSection({
   const hasLeft = content.showLogo || content.showTitle;
   const hasRight = showAuth;
   const mobileMenuId = useId();
-  const { data: fetchedVisibility } = usePublicLpSectionVisibility();
+  const { data: fetchedSettings } = usePublicLpSectionVisibility();
   /** Sur le site public, prioriser le fetch dédié (évite un cache landing stale). */
   const visibility = showPublicSiteNav
-    ? (fetchedVisibility ?? sectionVisibilityProp ?? createDefaultSectionVisibility())
-    : (sectionVisibilityProp ?? fetchedVisibility ?? createDefaultSectionVisibility());
+    ? (fetchedSettings?.visibility ?? sectionVisibilityProp ?? createDefaultSectionVisibility())
+    : (sectionVisibilityProp ?? fetchedSettings?.visibility ?? createDefaultSectionVisibility());
+  const sectionOrder = showPublicSiteNav
+    ? (fetchedSettings?.order ?? sectionOrderProp ?? createDefaultSectionOrder())
+    : (sectionOrderProp ?? fetchedSettings?.order ?? createDefaultSectionOrder());
+  const { t } = useLandingLocale();
   const navMap = { ...createDefaultNavIncludeSection(), ...content.navIncludeSection };
-  const navEntries = NAVIGABLE_LANDING_SECTION_LABELS.filter(
-    (k) => navMap[k] && isLandingSectionVisible(visibility, k),
+  const navEntries = orderLandingLabels(
+    NAVIGABLE_LANDING_SECTION_LABELS.filter(
+      (k) => navMap[k] && isLandingSectionVisible(visibility, k),
+    ),
+    sectionOrder,
   ).map((k) => ({
     id: LANDING_PAGE_SECTION_ANCHOR_ID[k],
-    label: navLabelShort(k),
-    fullLabel: k,
+    label: navLabelShort(k, t),
+    fullLabel: t.sectionTitles[k],
   }));
   const hasNav = !suppressSectionNav && !showPublicSiteNav && navEntries.length > 0;
   const showMobileBurger = hasNav || showPublicSiteNav;
@@ -513,7 +552,7 @@ export function HeaderSection({
             : "max-w-full flex-1 flex-wrap items-center justify-center gap-x-4 gap-y-1.5 text-sm",
           className,
         )}
-        aria-label="Sections de la page"
+        aria-label={t.nav.pageSections}
       >
         {navEntries.map(({ id, label, fullLabel }) => (
           <a
@@ -537,6 +576,7 @@ export function HeaderSection({
   const headerShell = (
     <header
       ref={headerMeasureRef}
+      dir="ltr"
       className={cn(
         "relative border-b border-border bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/90",
         positionMode === "viewport-fixed"
@@ -594,6 +634,7 @@ export function HeaderSection({
             layout="inline"
             className="hidden md:flex"
             sectionVisibility={visibility}
+            sectionOrder={sectionOrder}
             accueilMenuOpen={accueilMenuOpen}
             onAccueilMenuOpenChange={(open) => {
               if (open) openAccueilMenu();
@@ -603,6 +644,8 @@ export function HeaderSection({
         ) : null}
 
         {sectionNav("inline", "hidden border-t-0 md:flex")}
+
+        {showPublicSiteNav ? <LanguageSwitcher /> : null}
 
         {showAuth ? (
           <MemberSpaceButton
@@ -621,7 +664,7 @@ export function HeaderSection({
             )}
             aria-expanded={menuOpen}
             aria-controls={mobileMenuId}
-            aria-label={menuOpen ? "Fermer le menu" : "Ouvrir le menu"}
+            aria-label={menuOpen ? t.nav.closeMenu : t.nav.openMenu}
             onClick={() => setMenuOpen((open) => !open)}
           >
             {menuOpen ? <X className="h-5 w-5" aria-hidden /> : <Menu className="h-5 w-5" aria-hidden />}
@@ -637,12 +680,13 @@ export function HeaderSection({
         >
           <div className="mx-auto w-full max-w-7xl px-4 py-5 sm:px-6">
             <p className="mb-3 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
-              Sections
+              {t.nav.sections}
             </p>
             <AccueilSectionsMegaMenu
               onSelect={goToLandingSection}
               className="sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-5"
               sectionVisibility={visibility}
+              sectionOrder={sectionOrder}
             />
           </div>
         </div>
@@ -658,6 +702,7 @@ export function HeaderSection({
               layout="stacked"
               onNavigate={closeMenu}
               sectionVisibility={visibility}
+              sectionOrder={sectionOrder}
             />
           ) : null}
           {sectionNav("stacked")}
