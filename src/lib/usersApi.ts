@@ -97,6 +97,30 @@ export async function setUserPassword(
   return {};
 }
 
+/** Send the REMESS password-recovery email. Requires Super Admin session. */
+export async function sendPasswordResetEmail(
+  token: string,
+  userId: string,
+  redirectTo: string
+): Promise<{ error?: string }> {
+  const url = `${supabaseUrl}/functions/v1/send-password-reset`;
+  const res = await fetch(url, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${token}`,
+      ...(supabaseAnonKey ? { apikey: supabaseAnonKey } : {}),
+    },
+    body: JSON.stringify({ user_id: userId, redirect_to: redirectTo }),
+  });
+  const json = (await res.json().catch(() => ({}))) as { error?: string };
+  if (!res.ok) {
+    return { error: readFunctionError(json, res.status).replace(/^Erreur lors de la suppression/, "Erreur") };
+  }
+  if (json?.error) return { error: json.error };
+  return {};
+}
+
 /** Call the delete-user Edge Function. Requires Super Admin session. */
 export async function deleteUser(
   token: string,

@@ -15,6 +15,7 @@ import { useUsers } from "@/hooks/useUsers";
 import { usePasswordResetRequests } from "@/hooks/usePasswordResetRequests";
 import { useAuth } from "@/contexts/AuthContext";
 import { ROLE_LABELS, supabase, type Profile } from "@/lib/supabase";
+import { sendPasswordResetEmail } from "@/lib/usersApi";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { ViewUserDialog } from "./ViewUserDialog";
@@ -85,11 +86,20 @@ export function ListeUtilisateursTab() {
   const handleSendResetEmail = async (target: Profile) => {
     setResetSendingId(target.user_id);
     try {
-      const { error } = await supabase.auth.resetPasswordForEmail(target.email, {
-        redirectTo: `${window.location.origin}/auth/reinitialiser`,
-      });
+      const {
+        data: { session },
+      } = await supabase.auth.getSession();
+      if (!session?.access_token) {
+        toast.error("Non connecté");
+        return;
+      }
+      const { error } = await sendPasswordResetEmail(
+        session.access_token,
+        target.user_id,
+        `${window.location.origin}/auth/reinitialiser`
+      );
       if (error) {
-        toast.error(error.message);
+        toast.error(error);
         return;
       }
       try {
