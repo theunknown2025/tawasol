@@ -5,15 +5,13 @@ import type { PersonnelFormData } from "@/types/personnel";
 
 interface PersonnelSaveActionProps {
   data: PersonnelFormData;
-  createAuthUser: boolean;
-  onSave: (data: PersonnelFormData, createAuthUser: boolean) => Promise<{ error: string | null }>;
+  onSave: (data: PersonnelFormData) => Promise<{ error: string | null }>;
   onSuccess: () => void;
   disabled?: boolean;
 }
 
 export function PersonnelSaveAction({
   data,
-  createAuthUser,
   onSave,
   onSuccess,
   disabled = false,
@@ -28,7 +26,7 @@ export function PersonnelSaveAction({
     }
     setError(null);
     setSaving(true);
-    const { error: saveError } = await onSave(data, createAuthUser);
+    const { error: saveError } = await onSave(data);
     setSaving(false);
     if (saveError) {
       setError(saveError);

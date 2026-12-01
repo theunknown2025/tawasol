@@ -31,6 +31,7 @@ interface EditUserDialogProps {
     phone: string | null;
     address: string | null;
     email: string;
+    password?: string;
   }) => Promise<unknown>;
 }
 
@@ -40,6 +41,8 @@ export function EditUserDialog({ user, open, onOpenChange, onSave }: EditUserDia
   const [role, setRole] = React.useState<UserRole | "">("");
   const [phone, setPhone] = React.useState("");
   const [address, setAddress] = React.useState("");
+  const [password, setPassword] = React.useState("");
+  const [confirmPassword, setConfirmPassword] = React.useState("");
   const [saving, setSaving] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
 
@@ -50,6 +53,8 @@ export function EditUserDialog({ user, open, onOpenChange, onSave }: EditUserDia
       setRole(user.role);
       setPhone(user.phone ?? "");
       setAddress(user.address ?? "");
+      setPassword("");
+      setConfirmPassword("");
       setError(null);
     }
   }, [user]);
@@ -57,6 +62,17 @@ export function EditUserDialog({ user, open, onOpenChange, onSave }: EditUserDia
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!user || !role) return;
+    const nextPassword = password.trim();
+    if (nextPassword || confirmPassword.trim()) {
+      if (nextPassword.length < 6) {
+        setError("Le mot de passe doit contenir au moins 6 caractères");
+        return;
+      }
+      if (nextPassword !== confirmPassword.trim()) {
+        setError("Les mots de passe ne correspondent pas");
+        return;
+      }
+    }
     setSaving(true);
     setError(null);
     try {
@@ -67,6 +83,7 @@ export function EditUserDialog({ user, open, onOpenChange, onSave }: EditUserDia
         role,
         phone: phone || null,
         address: address || null,
+        password: nextPassword || undefined,
       });
       onOpenChange(false);
     } catch (err) {
@@ -125,6 +142,28 @@ export function EditUserDialog({ user, open, onOpenChange, onSave }: EditUserDia
               value={address}
               onChange={(e) => setAddress(e.target.value)}
               placeholder="Adresse complète"
+            />
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="edit_password">Nouveau mot de passe</Label>
+            <Input
+              id="edit_password"
+              type="password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              placeholder="Laisser vide pour ne pas changer"
+              autoComplete="new-password"
+            />
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="edit_confirm_password">Confirmer le mot de passe</Label>
+            <Input
+              id="edit_confirm_password"
+              type="password"
+              value={confirmPassword}
+              onChange={(e) => setConfirmPassword(e.target.value)}
+              placeholder="Confirmer le nouveau mot de passe"
+              autoComplete="new-password"
             />
           </div>
           <div className="space-y-2">

@@ -49,17 +49,15 @@ export default function GestionPersonnelPage() {
   const [activeTab, setActiveTab] = useState("nouveau");
   const [viewMode, setViewMode] = useState<"cards" | "rows">("cards");
   const [formData, setFormData] = useState<PersonnelFormData>(EMPTY_FORM);
-  const [createAuthUser, setCreateAuthUser] = useState(false);
   const [editPersonnel, setEditPersonnel] = useState<Personnel | null>(null);
   const [previewPersonnel, setPreviewPersonnel] = useState<Personnel | null>(null);
 
   const resetForm = () => {
     setFormData(EMPTY_FORM);
-    setCreateAuthUser(false);
   };
 
-  const handleSave = async (data: PersonnelFormData, withAuth: boolean) => {
-    return createPersonnel(data, withAuth);
+  const handleSave = async (data: PersonnelFormData) => {
+    return createPersonnel(data);
   };
 
   const handleEdit = (p: Personnel) => {
@@ -129,49 +127,10 @@ export default function GestionPersonnelPage() {
                 />
               </div>
 
-              <div className="border-t pt-4 space-y-4">
-                <Label className="text-base">Login</Label>
-                <p className="text-sm text-muted-foreground">Login : email</p>
-                <div className="flex items-center gap-2">
-                  <input
-                    type="checkbox"
-                    id="create_auth"
-                    checked={createAuthUser}
-                    onChange={(e) => setCreateAuthUser(e.target.checked)}
-                    className="rounded border-input"
-                  />
-                  <Label htmlFor="create_auth">Créer un compte de connexion (email + mot de passe)</Label>
-                </div>
-                {createAuthUser && (
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <div className="space-y-2">
-                      <Label htmlFor="password">Mot de passe</Label>
-                      <Input
-                        id="password"
-                        type="password"
-                        value={formData.password || ""}
-                        onChange={(e) => setFormData((p) => ({ ...p, password: e.target.value }))}
-                        placeholder="••••••••"
-                      />
-                    </div>
-                    <div className="space-y-2">
-                      <Label htmlFor="confirm">Confirmer mot de passe</Label>
-                      <Input
-                        id="confirm"
-                        type="password"
-                        value={formData.confirmPassword || ""}
-                        onChange={(e) => setFormData((p) => ({ ...p, confirmPassword: e.target.value }))}
-                        placeholder="••••••••"
-                      />
-                    </div>
-                  </div>
-                )}
-              </div>
             </CardContent>
             <CardFooter>
               <PersonnelSaveAction
                 data={formData}
-                createAuthUser={createAuthUser}
                 onSave={handleSave}
                 onSuccess={resetForm}
               />

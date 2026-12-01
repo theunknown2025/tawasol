@@ -73,6 +73,30 @@ export async function createUser(
   return { data: json };
 }
 
+/** Call the set-user-password Edge Function. Requires Super Admin session. */
+export async function setUserPassword(
+  token: string,
+  userId: string,
+  password: string
+): Promise<{ error?: string }> {
+  const url = `${supabaseUrl}/functions/v1/set-user-password`;
+  const res = await fetch(url, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${token}`,
+      ...(supabaseAnonKey ? { apikey: supabaseAnonKey } : {}),
+    },
+    body: JSON.stringify({ user_id: userId, password }),
+  });
+  const json = (await res.json().catch(() => ({}))) as { error?: string; message?: string };
+  if (!res.ok) {
+    return { error: readFunctionError(json, res.status).replace(/^Erreur lors de la suppression/, "Erreur") };
+  }
+  if (json?.error) return { error: json.error };
+  return {};
+}
+
 /** Call the delete-user Edge Function. Requires Super Admin session. */
 export async function deleteUser(
   token: string,

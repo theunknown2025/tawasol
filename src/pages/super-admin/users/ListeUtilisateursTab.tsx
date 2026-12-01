@@ -10,10 +10,11 @@ import {
 } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Eye, Pencil } from "lucide-react";
+import { Eye, Mail, Pencil } from "lucide-react";
 import { useUsers } from "@/hooks/useUsers";
+import { usePasswordResetRequests } from "@/hooks/usePasswordResetRequests";
 import { useAuth } from "@/contexts/AuthContext";
-import { ROLE_LABELS, type Profile } from "@/lib/supabase";
+import { ROLE_LABELS, supabase, type Profile } from "@/lib/supabase";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { ViewUserDialog } from "./ViewUserDialog";
@@ -36,13 +37,71 @@ export function ListeUtilisateursTab() {
     suspendUserLoading,
     deleteUser,
     deleteUserLoading,
+    setUserPassword,
   } = useUsers();
+  const { pendingUserIds, count: resetRequestCount, resolve: resolveResetRequest } = usePasswordResetRequests();
   const [viewUser, setViewUser] = useState<Profile | null>(null);
   const [editUser, setEditUser] = useState<Profile | null>(null);
   const [pending, setPending] = useState<PendingAction | null>(null);
   const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [resetSendingId, setResetSendingId] = useState<string | null>(null);
 
   const actionBusy = suspendUserLoading || deleteUserLoading;
+
+  const orderedProfiles = [...profiles].sort((a, b) => {
+    const aPending = pendingUserIds.has(a.user_id) ? 0 : 1;
+    const bPending = pendingUserIds.has(b.user_id) ? 0 : 1;
+    return aPending - bPending;
+  });
+
+  const handleSaveUser = async (payload: {
+    user_id: string;
+    full_name: string;
+    role: Profile["role"];
+    phone: string | null;
+    address: string | null;
+    email: string;
+    password?: string;
+  }) => {
+    if (payload.password) {
+      await setUserPassword({ user_id: payload.user_id, password: payload.password });
+      try {
+        await resolveResetRequest(payload.user_id);
+      } catch {
+        /* La ligne peut rester jaune jusqu'au prochain rafraîchissement. */
+      }
+    }
+    await updateUser({
+      user_id: payload.user_id,
+      full_name: payload.full_name,
+      role: payload.role,
+      phone: payload.phone,
+      address: payload.address,
+      email: payload.email,
+    });
+    toast.success(payload.password ? "Compte et mot de passe mis à jour" : "Compte mis à jour");
+  };
+
+  const handleSendResetEmail = async (target: Profile) => {
+    setResetSendingId(target.user_id);
+    try {
+      const { error } = await supabase.auth.resetPasswordForEmail(target.email, {
+        redirectTo: `${window.location.origin}/auth/reinitialiser`,
+      });
+      if (error) {
+        toast.error(error.message);
+        return;
+      }
+      try {
+        await resolveResetRequest(target.user_id);
+      } catch {
+        /* Le lien est parti ; le surlignage peut rester jusqu'au rafraîchissement. */
+      }
+      toast.success("E-mail de réinitialisation envoyé");
+    } finally {
+      setResetSendingId(null);
+    }
+  };
 
   const handleConfirmSuspend = async () => {
     if (!pending || pending.type !== "suspend") return;
@@ -89,9 +148,12 @@ export function ListeUtilisateursTab() {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Liste des utilisateurs</CardTitle>
+        <CardTitle>Liste utilisateur</CardTitle>
         <CardDescription>
-          Utilisateurs créés dans la plateforme (Super Admin, Admin, Membre)
+          Les comptes en jaune ont demandé un mot de passe oublié.
+          {resetRequestCount > 0
+            ? ` ${resetRequestCount} demande${resetRequestCount > 1 ? "s" : ""} en attente.`
+            : ""}
         </CardDescription>
       </CardHeader>
       <CardContent>
@@ -113,9 +175,10 @@ export function ListeUtilisateursTab() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {profiles.map((p) => {
+              {orderedProfiles.map((p) => {
                 const isPendingRow = pending?.user.user_id === p.user_id;
                 const isSuspended = p.is_active === false;
+                const resetPending = pendingUserIds.has(p.user_id);
 
                 if (isPendingRow && pending.type === "suspend") {
                   return (
@@ -150,11 +213,19 @@ export function ListeUtilisateursTab() {
                 return (
                   <TableRow
                     key={p.user_id}
-                    className={cn(isSuspended && "opacity-75")}
+                    className={cn(
+                      isSuspended && "opacity-75",
+                      resetPending && "bg-yellow-100 hover:bg-yellow-100"
+                    )}
                   >
                     <TableCell>
                       <div className="flex flex-wrap items-center gap-2">
                         <span>{p.full_name ?? "—"}</span>
+                        {resetPending && (
+                          <Badge className="shrink-0 border-yellow-400 bg-yellow-300 text-yellow-950 hover:bg-yellow-300">
+                            Mot de passe oublié
+                          </Badge>
+                        )}
                         {isSuspended && (
                           <Badge variant="destructive" className="shrink-0">
                             Suspendu
@@ -176,6 +247,15 @@ export function ListeUtilisateursTab() {
                         onClick={() => setViewUser(p)}
                       >
                         <Eye className="h-4 w-4" />
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        title="Envoyer l'e-mail de réinitialisation"
+                        disabled={!!pending || actionBusy || resetSendingId === p.user_id}
+                        onClick={() => void handleSendResetEmail(p)}
+                      >
+                        <Mail className="h-4 w-4" />
                       </Button>
                       <Button
                         variant="ghost"
@@ -210,6 +290,7 @@ export function ListeUtilisateursTab() {
       <ViewUserDialog
         user={viewUser}
         open={!!viewUser}
+        passwordResetPending={!!viewUser && pendingUserIds.has(viewUser.user_id)}
         onOpenChange={(open) => !open && setViewUser(null)}
       />
 
@@ -217,7 +298,7 @@ export function ListeUtilisateursTab() {
         user={editUser}
         open={!!editUser}
         onOpenChange={(open) => !open && setEditUser(null)}
-        onSave={updateUser}
+        onSave={handleSaveUser}
       />
     </Card>
   );

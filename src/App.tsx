@@ -35,7 +35,6 @@ import GestionFormPage from "./pages/admin/gestion-form";
 
 // Super Admin only
 import SuperAdminUsersPage from "./pages/super-admin/SuperAdminUsersPage";
-import GestionMembresPage from "./pages/super-admin/GestionMembresPage";
 import AssistantIAPage from "./pages/super-admin/AssistantIAPage";
 import MediaManagerPage from "./pages/super-admin/MediaManagerPage";
 import PMOPage from "./pages/super-admin/PMOPage";
@@ -234,8 +233,9 @@ const App = () => {
               <Route path="/admin/blogs" element={<ProtectedRoute allowedRoles={[ROLES.SUPER_ADMIN, ROLES.ADMIN]}><AdminBlogsPage /></ProtectedRoute>} />
               <Route path="/admin/gestion-form" element={<ProtectedRoute allowedRoles={[ROLES.SUPER_ADMIN, ROLES.ADMIN]}><GestionFormPage /></ProtectedRoute>} />
               {/* Super Admin only */}
+              <Route path="/admin/users/nouveau" element={<ProtectedRoute allowedRoles={[ROLES.SUPER_ADMIN]}><SuperAdminUsersPage /></ProtectedRoute>} />
               <Route path="/admin/users" element={<ProtectedRoute allowedRoles={[ROLES.SUPER_ADMIN]}><SuperAdminUsersPage /></ProtectedRoute>} />
-              <Route path="/admin/membres" element={<ProtectedRoute allowedRoles={[ROLES.SUPER_ADMIN]}><GestionMembresPage /></ProtectedRoute>} />
+              <Route path="/admin/membres" element={<Navigate to="/admin/users" replace />} />
               <Route path="/admin/assistant-ia" element={<ProtectedRoute allowedRoles={[ROLES.SUPER_ADMIN]}><AssistantIAPage /></ProtectedRoute>} />
               <Route path="/admin/media-manager" element={<ProtectedRoute allowedRoles={[ROLES.SUPER_ADMIN]}><MediaManagerPage /></ProtectedRoute>} />
               <Route path="/admin/pmo" element={<ProtectedRoute allowedRoles={[ROLES.SUPER_ADMIN]}><PMOPage /></ProtectedRoute>} />

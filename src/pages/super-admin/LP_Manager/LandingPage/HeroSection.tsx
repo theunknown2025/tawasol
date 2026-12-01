@@ -64,8 +64,8 @@ export function HeroSection({
     <section
       className={cn(
         "relative isolate w-full overflow-visible",
-        /* Réserve l’espace sous le hero pour les cartes qui dépassent de ~50 %. */
-        hasChiffres && "mb-16 sm:mb-20 md:mb-24",
+        /* À partir de sm, les cartes dépassent de ~50 % : on réserve cet espace. */
+        hasChiffres && "sm:mb-20 md:mb-24",
         className,
       )}
       onMouseEnter={() => setPaused(true)}
@@ -86,7 +86,7 @@ export function HeroSection({
                 key={s.id}
                 className={cn(
                   "absolute inset-0 flex flex-col items-center justify-center px-6 py-20 text-center transition-opacity duration-500 ease-out",
-                  hasChiffres && "pb-28 sm:pb-32",
+                  hasChiffres && "sm:pb-32",
                   active
                     ? "z-[1] pointer-events-auto opacity-100"
                     : "z-0 pointer-events-none opacity-0",
@@ -145,7 +145,7 @@ export function HeroSection({
             <div
               className={cn(
                 "pointer-events-none absolute left-0 right-0 z-10 flex justify-center gap-1.5",
-                hasChiffres ? "bottom-16 sm:bottom-20" : "bottom-6",
+                hasChiffres ? "bottom-6 sm:bottom-20" : "bottom-6",
               )}
               aria-hidden
             >
@@ -183,8 +183,9 @@ export function HeroSection({
           )}
         </div>
 
-        {hasChiffres && chiffres ? <HeroChiffresOverlay content={chiffres} /> : null}
       </div>
+
+      {hasChiffres && chiffres ? <HeroChiffresOverlay content={chiffres} /> : null}
     </section>
   );
 }

@@ -1,6 +1,7 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/lib/supabase";
-import { createUser, deleteUser, type CreateUserPayload } from "@/lib/usersApi";
+import { createUser, deleteUser, setUserPassword, type CreateUserPayload } from "@/lib/usersApi";
+import { generatePassword } from "@/lib/generatePassword";
 import { adminSetProfileActive } from "@/lib/adminProfileApi";
 import type { Profile, UserRole } from "@/lib/supabase";
 
@@ -90,6 +91,58 @@ export function useUsers() {
     },
   });
 
+  const importUsers = async (rows: Array<Omit<CreateUserPayload, "password">>) => {
+    const {
+      data: { session },
+      error: sessionError,
+    } = await supabase.auth.getSession();
+    if (sessionError || !session?.access_token) {
+      throw new Error("Non connecté");
+    }
+    const results: Array<{
+      full_name: string;
+      email: string;
+      role: CreateUserPayload["role"];
+      phone: string;
+      password: string;
+      ok: boolean;
+      error?: string;
+    }> = [];
+    for (const row of rows) {
+      const password = generatePassword();
+      const { error } = await createUser(session.access_token, {
+        ...row,
+        password,
+        phone: row.phone || undefined,
+      });
+      results.push({
+        full_name: row.full_name,
+        email: row.email,
+        role: row.role,
+        phone: row.phone ?? "",
+        password,
+        ok: !error,
+        error,
+      });
+    }
+    await queryClient.invalidateQueries({ queryKey: ["profiles", "all"] });
+    return results;
+  };
+
+  const setUserPasswordMutation = useMutation({
+    mutationFn: async ({ user_id, password }: { user_id: string; password: string }) => {
+      const {
+        data: { session },
+        error: sessionError,
+      } = await supabase.auth.getSession();
+      if (sessionError || !session?.access_token) {
+        throw new Error("Non connecté");
+      }
+      const { error } = await setUserPassword(session.access_token, user_id, password);
+      if (error) throw new Error(error);
+    },
+  });
+
   const updateUserMutation = useMutation({
     mutationFn: adminUpdateProfile,
     onSuccess: () => {
@@ -145,6 +198,9 @@ export function useUsers() {
     createUser: createUserMutation.mutateAsync,
     createUserLoading: createUserMutation.isPending,
     createUserError: createUserMutation.error instanceof Error ? createUserMutation.error.message : null,
+    importUsers,
+    setUserPassword: setUserPasswordMutation.mutateAsync,
+    setUserPasswordLoading: setUserPasswordMutation.isPending,
     updateUser: updateUserMutation.mutateAsync,
     updateUserLoading: updateUserMutation.isPending,
     updateUserError: updateUserMutation.error instanceof Error ? updateUserMutation.error.message : null,

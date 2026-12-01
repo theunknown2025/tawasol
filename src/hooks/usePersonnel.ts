@@ -34,39 +34,10 @@ export function usePersonnel() {
   useLiveRefresh(refreshSilent);
 
   const createPersonnel = async (
-    form: PersonnelFormData,
-    createAuthUser: boolean
+    form: PersonnelFormData
   ): Promise<{ error: string | null }> => {
-    let userId: string | null = null;
-
-    if (createAuthUser && form.password && form.confirmPassword) {
-      if (form.password !== form.confirmPassword) {
-        return { error: "Les mots de passe ne correspondent pas." };
-      }
-      if (form.password.length < 6) {
-        return { error: "Le mot de passe doit contenir au moins 6 caractères." };
-      }
-
-      const { data: authData, error: authError } = await supabase.auth.signUp({
-        email: form.email,
-        password: form.password,
-        options: {
-          data: {
-            full_name: form.full_name,
-            role: "member",
-          },
-          emailRedirectTo: undefined,
-        },
-      });
-
-      if (authError) {
-        return { error: authError.message };
-      }
-      userId = authData.user?.id ?? null;
-    }
-
     const { error: insertError } = await supabase.from("personnel").insert({
-      user_id: userId,
+      user_id: null,
       full_name: form.full_name,
       phone: form.phone || null,
       email: form.email,

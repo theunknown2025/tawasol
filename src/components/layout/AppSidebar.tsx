@@ -7,6 +7,7 @@ import {
   FolderKanban,
   Users,
   ClipboardList,
+  List,
   ListChecks,
   FileText,
   CalendarDays,
@@ -16,7 +17,6 @@ import {
   ChevronRight,
   PanelLeftClose,
   PanelLeft,
-  UserCog,
   Bot,
   Image,
   NotebookPen,
@@ -29,7 +29,20 @@ import {
   Wrench,
 } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
+import { usePasswordResetRequests } from "@/hooks/usePasswordResetRequests";
 import { ROLES, ROLE_LABELS } from "@/lib/supabase";
+
+function PasswordRequestBadge({ count }: { count: number }) {
+  if (count <= 0) return null;
+  return (
+    <span
+      className="inline-flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-yellow-400 px-1 text-[11px] font-bold text-yellow-950"
+      title={`${count} demande${count > 1 ? "s" : ""} de mot de passe`}
+    >
+      {count}
+    </span>
+  );
+}
 
 // Admin nav (admin + super_admin)
 const adminMainNav = [
@@ -86,9 +99,9 @@ const opportunitesSubItems = [
   { label: "Suivi Candidatures", icon: ClipboardList, path: "/admin/opportunites/suivi" },
 ];
 
-// Super Admin only
-const superAdminNav = [
-  { label: "Gestion des membres", icon: UserCog, path: "/admin/membres" },
+const gestionUtilisateursSubItems = [
+  { label: "Nouveau utilisateur", icon: PlusCircle, path: "/admin/users/nouveau" },
+  { label: "Liste utilisateur", icon: List, path: "/admin/users" },
 ];
 
 // Member nav
@@ -117,6 +130,8 @@ export default function AppSidebar() {
   const [outilsOpen, setOutilsOpen] = useState(true);
   const [messagerieOpen, setMessagerieOpen] = useState(true);
   const [opportunitesOpen, setOpportunitesOpen] = useState(true);
+  const [usersOpen, setUsersOpen] = useState(true);
+  const { count: passwordRequestCount } = usePasswordResetRequests(isSuperAdmin);
 
   const adminMainNavItems = isSuperAdmin
     ? adminMainNav.filter((item) => item.path !== "/admin/mur")
@@ -343,10 +358,45 @@ export default function AppSidebar() {
               ))}
               {isSuperAdmin && (
                 <>
-                  <NavLink to="/admin/users" className={({ isActive }) => linkClass(isActive)}>
-                    <Users size={20} className="shrink-0" />
-                    {!collapsed && <span>Utilisateurs</span>}
-                  </NavLink>
+                  <div className="pt-0">
+                    <button
+                      type="button"
+                      onClick={() => setUsersOpen(!usersOpen)}
+                      className={`flex items-center gap-3 px-3 py-2.5 w-full rounded-lg text-sm font-medium transition-all duration-200 ${
+                        pathname.startsWith("/admin/users")
+                          ? "bg-[hsl(var(--sidebar-active))] text-[hsl(var(--sidebar-active-fg))] shadow-md shadow-[hsl(var(--sidebar-active)/0.25)]"
+                          : "text-[hsl(var(--sidebar-fg))] hover:bg-[hsl(var(--sidebar-hover))]"
+                      }`}
+                    >
+                      <Users size={20} className="shrink-0" />
+                      {!collapsed && (
+                        <>
+                          <span className="flex-1 text-left">Gestion utilisateurs</span>
+                          <PasswordRequestBadge count={passwordRequestCount} />
+                          {usersOpen ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
+                        </>
+                      )}
+                      {collapsed && <PasswordRequestBadge count={passwordRequestCount} />}
+                    </button>
+                    {usersOpen && !collapsed && (
+                      <div className="ml-4 pl-3 border-l border-[hsl(var(--sidebar-border))] space-y-1 mt-1">
+                        {gestionUtilisateursSubItems.map((item) => (
+                          <NavLink
+                            key={item.path}
+                            to={item.path}
+                            end={item.path === "/admin/users"}
+                            className={({ isActive }) => linkClass(isActive)}
+                          >
+                            <item.icon size={18} className="shrink-0" />
+                            <span className="flex-1 text-sm">{item.label}</span>
+                            {item.path === "/admin/users" && (
+                              <PasswordRequestBadge count={passwordRequestCount} />
+                            )}
+                          </NavLink>
+                        ))}
+                      </div>
+                    )}
+                  </div>
                   <div className="pt-0">
                     <button
                       type="button"
@@ -376,12 +426,6 @@ export default function AppSidebar() {
                       </div>
                     )}
                   </div>
-                  {superAdminNav.map((item) => (
-                    <NavLink key={item.path} to={item.path} className={({ isActive }) => linkClass(isActive)}>
-                      <item.icon size={20} className="shrink-0" />
-                      {!collapsed && <span>{item.label}</span>}
-                    </NavLink>
-                  ))}
                 </>
               )}
             </div>

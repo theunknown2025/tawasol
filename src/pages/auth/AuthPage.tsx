@@ -4,6 +4,15 @@ import { Mail, Lock, ArrowRight } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import { usePublicLpHeader } from "@/hooks/usePublicLpHeader";
 import { getDashboardPath, supabase } from "@/lib/supabase";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Button } from "@/components/ui/button";
 
 export default function AuthPage() {
   const { user, profile, loading, signIn, signOut } = useAuth();
@@ -13,9 +22,10 @@ export default function AuthPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
-  const [mode, setMode] = useState<"login" | "forgot">("login");
   const [submitting, setSubmitting] = useState(false);
+  const [forgotSending, setForgotSending] = useState(false);
+  const [sentRequests, setSentRequests] = useState(0);
+  const [forgotNoticeOpen, setForgotNoticeOpen] = useState(false);
 
   const logoUrl = headerContent?.logoUrl?.trim() ?? "";
   const brandTitle = headerContent?.title?.trim() || "REMESS";
@@ -38,24 +48,26 @@ export default function AuthPage() {
     navigate(getDashboardPath(profile.role), { replace: true });
   }, [user, profile, navigate, signOut]);
 
-  const handleForgot = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleForgot = async () => {
     setError(null);
-    setNotice(null);
-    setSubmitting(true);
+    const trimmed = email.trim();
+    if (!trimmed || !trimmed.includes("@")) {
+      setError("Saisissez votre email, puis cliquez sur Mot de passe oublié.");
+      return;
+    }
+    setForgotSending(true);
     try {
-      const { error: resetError } = await supabase.auth.resetPasswordForEmail(email.trim(), {
-        redirectTo: `${window.location.origin}/auth/reinitialiser`,
+      const { error: requestError } = await supabase.rpc("request_password_reset", {
+        p_email: trimmed,
       });
-      if (resetError) {
-        setError(resetError.message);
+      if (requestError) {
+        setError(requestError.message);
         return;
       }
-      setNotice(
-        "Si un compte existe avec cette adresse, un lien de réinitialisation vient d'être envoyé. Cette procédure fonctionne aussi pour le Super Admin : gardez l'e-mail du compte accessible, et prévoyez un second Super Admin pour éviter un blocage."
-      );
+      setSentRequests((count) => count + 1);
+      setForgotNoticeOpen(true);
     } finally {
-      setSubmitting(false);
+      setForgotSending(false);
     }
   };
 
@@ -174,15 +186,10 @@ export default function AuthPage() {
             </div>
           </div>
 
-          <form onSubmit={mode === "forgot" ? handleForgot : handleSubmit} className="space-y-5">
+          <form onSubmit={handleSubmit} className="space-y-5">
             {error && (
               <div className="p-3 rounded-lg bg-destructive/10 text-destructive text-sm">
                 {error}
-              </div>
-            )}
-            {notice && (
-              <div className="p-3 rounded-lg bg-emerald-500/10 text-emerald-700 text-sm">
-                {notice}
               </div>
             )}
             <div className="relative">
@@ -197,8 +204,7 @@ export default function AuthPage() {
                 className="w-full pl-10 pr-4 py-3 rounded-xl border border-border bg-card text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/50 transition"
               />
             </div>
-            {mode === "login" && (
-              <div className="relative">
+            <div className="relative">
                 <Lock size={18} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
                 <input
                   type="password"
@@ -210,47 +216,46 @@ export default function AuthPage() {
                   className="w-full pl-10 pr-4 py-3 rounded-xl border border-border bg-card text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/50 transition"
                 />
               </div>
-            )}
 
-            {mode === "login" && (
-              <button
-                type="button"
-                className="text-sm text-primary underline"
-                onClick={() => {
-                  setMode("forgot");
-                  setError(null);
-                  setNotice(null);
-                }}
-              >
-                Mot de passe oublié ?
-              </button>
-            )}
+            <button
+              type="button"
+              className="inline-flex items-center gap-2 text-sm text-primary underline disabled:opacity-50"
+              disabled={forgotSending}
+              onClick={() => void handleForgot()}
+            >
+              {forgotSending ? "Envoi..." : "Mot de passe oublié ?"}
+              {sentRequests > 0 && (
+                <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-yellow-400 px-1 text-[11px] font-bold text-yellow-950 no-underline">
+                  {sentRequests}
+                </span>
+              )}
+            </button>
 
             <button
               type="submit"
               disabled={submitting}
               className="w-full flex items-center justify-center gap-2 py-3 rounded-xl bg-primary text-primary-foreground font-semibold hover:opacity-90 transition shadow-lg shadow-primary/25 disabled:opacity-50 disabled:cursor-not-allowed"
             >
-              {submitting
-                ? "Envoi..."
-                : mode === "forgot"
-                  ? "Envoyer le lien de réinitialisation"
-                  : "Se connecter"}
+              {submitting ? "Envoi..." : "Se connecter"}
               <ArrowRight size={18} />
             </button>
-            {mode === "forgot" && (
-              <button
-                type="button"
-                className="text-sm text-muted-foreground underline"
-                onClick={() => {
-                  setMode("login");
-                  setError(null);
-                }}
-              >
-                Retour à la connexion
-              </button>
-            )}
           </form>
+
+          <Dialog open={forgotNoticeOpen} onOpenChange={setForgotNoticeOpen}>
+            <DialogContent>
+              <DialogHeader>
+                <DialogTitle>Mot de passe oublié</DialogTitle>
+                <DialogDescription>
+                  Votre demande est envoyée, on revient vers vous avec un retour prochainement.
+                </DialogDescription>
+              </DialogHeader>
+              <DialogFooter>
+                <Button type="button" onClick={() => setForgotNoticeOpen(false)}>
+                  Fermer
+                </Button>
+              </DialogFooter>
+            </DialogContent>
+          </Dialog>
         </div>
       </div>
     </div>
