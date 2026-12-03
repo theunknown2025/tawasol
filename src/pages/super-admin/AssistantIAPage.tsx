@@ -26,6 +26,7 @@ export default function AssistantIAPage() {
     setSending(true);
     try {
       const json = await requestOpenAIChat({
+        usage_source: "assistant",
         messages: [
           {
             role: "system",

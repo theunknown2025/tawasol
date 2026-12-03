@@ -10,6 +10,8 @@ export type ChatCompletionRequest = {
   max_tokens?: number;
   response_format?: { type: "json_object" };
   messages: ChatMessage[];
+  /** Journal de consommation. Retiré avant l'appel OpenAI. */
+  usage_source?: string;
 };
 
 export type ChatCompletionResponse = {
@@ -41,7 +43,7 @@ async function requestViaDevProxy(body: ChatCompletionRequest): Promise<ChatComp
     res = await fetch(DEV_PROXY_URL, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(body),
+      body: JSON.stringify({ ...body, usage_source: undefined }),
     });
   } catch {
     throw new Error(
@@ -96,10 +98,18 @@ async function requestViaEdgeFunction(body: ChatCompletionRequest): Promise<Chat
   throw new Error(message);
 }
 
-/** Chat completion. Dev uses the Vite proxy; production uses the openai-chat edge function. */
+/** Chat completion. The edge function uses the key saved in Configuration. */
 export async function requestOpenAIChat(
   body: ChatCompletionRequest
 ): Promise<ChatCompletionResponse> {
-  if (import.meta.env.DEV) return requestViaDevProxy(body);
-  return requestViaEdgeFunction(body);
+  try {
+    return await requestViaEdgeFunction(body);
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "";
+    const edgeMissing =
+      import.meta.env.DEV &&
+      /pas encore disponible|Impossible de joindre l'assistant|Failed to fetch|NetworkError/i.test(message);
+    if (edgeMissing) return requestViaDevProxy(body);
+    throw error;
+  }
 }

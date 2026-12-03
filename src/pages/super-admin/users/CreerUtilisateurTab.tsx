@@ -30,6 +30,7 @@ const INITIAL_FORM = {
   role: "" as "" | UserRole,
   password: "",
   confirmPassword: "",
+  configurationAccess: false,
 };
 
 type IssuedAccount = {
@@ -59,8 +60,15 @@ async function copyText(value: string) {
 }
 
 export function CreerUtilisateurTab() {
-  const { createUser, createUserLoading, createUserError, refetch, checkUserEmailExists, importUsers } =
-    useUsers();
+  const {
+    createUser,
+    createUserLoading,
+    createUserError,
+    refetch,
+    checkUserEmailExists,
+    importUsers,
+    setConfigurationAccessByEmail,
+  } = useUsers();
   const fileRef = useRef<HTMLInputElement>(null);
   const [form, setForm] = useState(INITIAL_FORM);
   const [revealPassword, setRevealPassword] = useState(false);
@@ -129,6 +137,17 @@ export function CreerUtilisateurTab() {
         password: form.password,
         ok: true,
       });
+      if (form.role === "super_admin") {
+        try {
+          await setConfigurationAccessByEmail(form.email.trim(), form.configurationAccess);
+        } catch (err) {
+          toast.error(
+            err instanceof Error
+              ? `Compte créé, mais l'accès Configuration n'a pas été enregistré : ${err.message}`
+              : "Compte créé, mais l'accès Configuration n'a pas été enregistré"
+          );
+        }
+      }
       toast.success("Utilisateur créé et approuvé. Il peut se connecter immédiatement.");
       resetForm();
       refetch();
@@ -249,7 +268,16 @@ export function CreerUtilisateurTab() {
             </div>
             <div className="space-y-2">
               <Label>Rôle</Label>
-              <Select value={form.role} onValueChange={(v) => setForm((f) => ({ ...f, role: v as UserRole }))}>
+              <Select
+                value={form.role}
+                onValueChange={(v) =>
+                  setForm((f) => ({
+                    ...f,
+                    role: v as UserRole,
+                    configurationAccess: v === "super_admin" ? f.configurationAccess : false,
+                  }))
+                }
+              >
                 <SelectTrigger>
                   <SelectValue placeholder="Sélectionner un rôle" />
                 </SelectTrigger>
@@ -260,6 +288,28 @@ export function CreerUtilisateurTab() {
                 </SelectContent>
               </Select>
             </div>
+            {form.role === "super_admin" && (
+              <div className="space-y-2 sm:col-span-2">
+                <Label>Configuration</Label>
+                <Select
+                  value={form.configurationAccess ? "oui" : "non"}
+                  onValueChange={(value) =>
+                    setForm((current) => ({ ...current, configurationAccess: value === "oui" }))
+                  }
+                >
+                  <SelectTrigger>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="oui">Oui</SelectItem>
+                    <SelectItem value="non">Non</SelectItem>
+                  </SelectContent>
+                </Select>
+                <p className="text-xs text-muted-foreground">
+                  Oui ajoute le carré Configuration sur le portail, pour gérer la clé OpenAI.
+                </p>
+              </div>
+            )}
             <div className="space-y-2 sm:col-span-2">
               <Label htmlFor="address">Adresse</Label>
               <Input

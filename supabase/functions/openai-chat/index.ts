@@ -2,7 +2,7 @@
  * Server-side OpenAI chat proxy.
  * The browser must not call api.openai.com (CORS) and must not see the API key.
  *
- * Secret: OPENAI_API_KEY (Supabase Edge Functions → Secrets)
+ * Key: platform_openai_secret (Configuration), then secret OPENAI_API_KEY.
  * Body: { temperature?, max_tokens?, response_format?: { type: "json_object" }, messages }
  */
 
@@ -40,16 +40,6 @@ Deno.serve(async (req: Request) => {
     return json(401, { error: { message: "Connexion requise pour utiliser l'assistant." } });
   }
 
-  const apiKey = (Deno.env.get("OPENAI_API_KEY") ?? "").trim();
-  if (!apiKey) {
-    return json(500, {
-      error: {
-        message:
-          "Clé OpenAI absente sur le serveur. Ajoutez le secret OPENAI_API_KEY dans Supabase (Edge Functions → Secrets).",
-      },
-    });
-  }
-
   const supabaseUrl = Deno.env.get("SUPABASE_URL") ?? "";
   const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
   const anonKey = Deno.env.get("SUPABASE_ANON_KEY") ?? "";
@@ -76,11 +66,27 @@ Deno.serve(async (req: Request) => {
     return json(403, { error: { message: "Votre compte ne peut pas utiliser l'assistant." } });
   }
 
+  const { data: secretRow } = await admin
+    .from("platform_openai_secret")
+    .select("api_key")
+    .eq("id", 1)
+    .maybeSingle();
+  const apiKey = String(secretRow?.api_key ?? Deno.env.get("OPENAI_API_KEY") ?? "").trim();
+  if (!apiKey) {
+    return json(500, {
+      error: {
+        message:
+          "Clé OpenAI absente. Un Super Admin avec l'accès Configuration peut l'enregistrer, ou ajoutez le secret OPENAI_API_KEY.",
+      },
+    });
+  }
+
   let body: {
     temperature?: unknown;
     max_tokens?: unknown;
     response_format?: unknown;
     messages?: unknown;
+    usage_source?: unknown;
   };
   try {
     body = await req.json();
@@ -119,6 +125,8 @@ Deno.serve(async (req: Request) => {
     !!body.response_format &&
     typeof body.response_format === "object" &&
     (body.response_format as { type?: unknown }).type === "json_object";
+  const rawSource = typeof body.usage_source === "string" ? body.usage_source.trim().toLowerCase() : "";
+  const usageSource = /^[a-z0-9-]{1,40}$/.test(rawSource) ? rawSource : "autre";
 
   try {
     const upstream = await fetch(OPENAI_CHAT_URL, {
@@ -136,11 +144,35 @@ Deno.serve(async (req: Request) => {
       }),
     });
     const text = await upstream.text();
+    let parsed: {
+      model?: string;
+      usage?: { prompt_tokens?: number; completion_tokens?: number; total_tokens?: number };
+    } | null = null;
+    try {
+      parsed = JSON.parse(text);
+    } catch {
+      parsed = null;
+    }
+    const promptTokens = Number(parsed?.usage?.prompt_tokens ?? 0) || 0;
+    const completionTokens = Number(parsed?.usage?.completion_tokens ?? 0) || 0;
+    const totalTokens = Number(parsed?.usage?.total_tokens ?? promptTokens + completionTokens) || 0;
+    const { error: logError } = await admin.from("openai_usage_events").insert({
+      user_id: user.id,
+      source: usageSource,
+      model: typeof parsed?.model === "string" ? parsed.model : MODEL,
+      prompt_tokens: promptTokens,
+      completion_tokens: completionTokens,
+      total_tokens: totalTokens,
+      http_status: upstream.status,
+      ok: upstream.ok,
+    });
+    if (logError) console.error("openai usage log:", logError.message);
+
     if (upstream.status === 401) {
       return json(401, {
         error: {
           message:
-            "La clé OpenAI du serveur est refusée. Remplacez le secret OPENAI_API_KEY dans Supabase.",
+            "La clé OpenAI est refusée. Remplacez-la dans Configuration, ou le secret OPENAI_API_KEY.",
         },
       });
     }

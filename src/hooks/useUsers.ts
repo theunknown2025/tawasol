@@ -15,6 +15,7 @@ async function listAllProfiles(): Promise<Profile[]> {
     phone: row.phone ?? null,
     address: row.address ?? null,
     is_active: row.is_active !== false,
+    configuration_access: row.configuration_access === true,
   })) as Profile[];
 }
 
@@ -25,6 +26,7 @@ async function adminUpdateProfile(input: {
   phone: string | null;
   address: string | null;
   email?: string | null;
+  configuration_access?: boolean;
 }): Promise<Profile> {
   const { data, error } = await supabase.rpc("admin_update_profile", {
     p_user_id: input.user_id,
@@ -32,6 +34,7 @@ async function adminUpdateProfile(input: {
     p_role: input.role,
     p_phone: input.phone,
     p_address: input.address,
+    p_configuration_access: input.role === "super_admin" && input.configuration_access === true,
   });
   if (error) throw error;
 
@@ -129,6 +132,15 @@ export function useUsers() {
     return results;
   };
 
+  const setConfigurationAccessByEmail = async (email: string, enabled: boolean) => {
+    const { error } = await supabase.rpc("admin_set_configuration_access_by_email", {
+      p_email: email.trim(),
+      p_enabled: enabled,
+    });
+    if (error) throw error;
+    await queryClient.invalidateQueries({ queryKey: ["profiles", "all"] });
+  };
+
   const setUserPasswordMutation = useMutation({
     mutationFn: async ({ user_id, password }: { user_id: string; password: string }) => {
       const {
@@ -199,6 +211,7 @@ export function useUsers() {
     createUserLoading: createUserMutation.isPending,
     createUserError: createUserMutation.error instanceof Error ? createUserMutation.error.message : null,
     importUsers,
+    setConfigurationAccessByEmail,
     setUserPassword: setUserPasswordMutation.mutateAsync,
     setUserPasswordLoading: setUserPasswordMutation.isPending,
     updateUser: updateUserMutation.mutateAsync,

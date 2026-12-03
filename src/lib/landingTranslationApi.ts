@@ -88,6 +88,7 @@ export function parseArabicTranslationObject(raw: string): Record<string, string
 async function requestArabicTranslations(entries: TextEntry[]): Promise<Record<string, string>> {
   const input = Object.fromEntries(entries.map((entry) => [entry.path, entry.text]));
   const json = await requestOpenAIChat({
+    usage_source: "traduction",
     temperature: 0.2,
     max_tokens: 4000,
     response_format: { type: "json_object" },

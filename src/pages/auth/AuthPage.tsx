@@ -57,11 +57,15 @@ export default function AuthPage() {
     }
     setForgotSending(true);
     try {
-      const { error: requestError } = await supabase.rpc("request_password_reset", {
+      const { data: emailExists, error: requestError } = await supabase.rpc("request_password_reset", {
         p_email: trimmed,
       });
       if (requestError) {
         setError(requestError.message);
+        return;
+      }
+      if (emailExists !== true) {
+        setError("Votre email n'existe pas dans notre base de données");
         return;
       }
       setSentRequests((count) => count + 1);

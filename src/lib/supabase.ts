@@ -75,4 +75,8 @@ export interface Profile {
   updated_at: string;
   /** Compte actif (désactivation par super admin) */
   is_active?: boolean;
+  /** Super Admin autorisé à ouvrir la page Configuration. */
+  configuration_access?: boolean;
+  /** Renseigné côté client quand la fiche vient de la base, pas seulement du jeton. */
+  from_database?: boolean;
 }

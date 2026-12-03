@@ -57,6 +57,12 @@ export function ViewUserDialog({ user, open, onOpenChange, passwordResetPending 
             <p className="text-xs font-medium text-muted-foreground">Rôle</p>
             <p>{ROLE_LABELS[user.role]}</p>
           </div>
+          {user.role === "super_admin" && (
+            <div>
+              <p className="text-xs font-medium text-muted-foreground">Configuration</p>
+              <p>{user.configuration_access ? "Oui" : "Non"}</p>
+            </div>
+          )}
           <div>
             <p className="text-xs font-medium text-muted-foreground">Créé le</p>
             <p>{formatDate(user.created_at)}</p>

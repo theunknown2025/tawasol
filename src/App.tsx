@@ -13,6 +13,7 @@ import AuthPage from "./pages/auth/AuthPage";
 import ResetPasswordPage from "./pages/auth/ResetPasswordPage";
 import PlatformLiveSync from "./components/live/PlatformLiveSync";
 import AdminPortailPage from "./pages/admin/AdminPortailPage";
+import ConfigurationPage from "./pages/admin/ConfigurationPage";
 import NotFound from "./pages/NotFound";
 import { isSupabaseConfigured, ROLES } from "@/lib/supabase";
 import MissingSupabaseConfigPage from "./pages/MissingSupabaseConfigPage";
@@ -161,6 +162,14 @@ const App = () => {
               element={
                 <ProtectedRoute allowedRoles={[ROLES.SUPER_ADMIN]}>
                   <AdminPortailPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/admin/configuration"
+              element={
+                <ProtectedRoute allowedRoles={[ROLES.SUPER_ADMIN]}>
+                  <ConfigurationPage />
                 </ProtectedRoute>
               }
             />

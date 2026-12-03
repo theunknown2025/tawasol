@@ -93,6 +93,7 @@ function toPublicationAnalysis(pub: Publication, ai: OpenAIAnalysisPayload): Pub
 /** Génère un rapport sur une publication. La clé reste côté serveur. */
 export async function analyzePublicationWithOpenAI(pub: Publication): Promise<PublicationAnalysis> {
   const data = await requestOpenAIChat({
+    usage_source: "publication",
     temperature: 0.3,
     response_format: { type: "json_object" },
     messages: [

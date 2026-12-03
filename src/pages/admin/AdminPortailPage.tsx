@@ -1,5 +1,6 @@
 import { useNavigate } from "react-router-dom";
-import { ExternalLink, LayoutTemplate, LogOut, Sparkles } from "lucide-react";
+import { ExternalLink, LayoutTemplate, LogOut, Settings, Sparkles } from "lucide-react";
+import { cn } from "@/lib/utils";
 import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "sonner";
 
@@ -12,6 +13,9 @@ const surveyAiUrl = (import.meta.env.VITE_SURVEY_AI_URL as string | undefined)?.
 export default function AdminPortailPage() {
   const navigate = useNavigate();
   const { signOut, profile } = useAuth();
+
+  const showConfiguration =
+    profile?.role === "super_admin" && profile.configuration_access === true;
 
   const openSurveyAi = () => {
     if (surveyAiUrl) {
@@ -55,7 +59,14 @@ export default function AdminPortailPage() {
           Choisissez une application pour continuer.
         </p>
 
-        <div className="grid w-full max-w-4xl grid-cols-1 gap-8 sm:grid-cols-3 sm:gap-6">
+        <div
+          className={cn(
+            "grid w-full grid-cols-1 gap-8 sm:gap-6",
+            showConfiguration
+              ? "max-w-6xl sm:grid-cols-2 xl:grid-cols-4"
+              : "max-w-4xl sm:grid-cols-3"
+          )}
+        >
           <div className="flex aspect-square max-w-[280px] mx-auto w-full flex-col items-center justify-center gap-4 rounded-3xl border border-border bg-card p-6 text-center shadow-sm transition hover:border-primary/40 hover:shadow-md hover:shadow-primary/10">
             <ExternalLink className="h-10 w-10 shrink-0 text-primary opacity-90" aria-hidden />
             <span className="text-lg font-semibold text-foreground leading-snug">
@@ -102,6 +113,18 @@ export default function AdminPortailPage() {
             <Sparkles className="mb-4 h-10 w-10 text-primary opacity-90 transition group-hover:scale-105" />
             <span className="text-lg font-semibold text-foreground leading-snug">Survey — AI</span>
           </button>
+
+          {showConfiguration && (
+            <button
+              type="button"
+              onClick={() => navigate("/admin/configuration")}
+              className="group flex aspect-square max-w-[280px] mx-auto w-full flex-col items-center justify-center rounded-3xl border border-border bg-card p-6 text-center shadow-sm transition hover:border-primary/40 hover:shadow-md hover:shadow-primary/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <Settings className="mb-4 h-10 w-10 text-primary opacity-90 transition group-hover:rotate-12" />
+              <span className="text-lg font-semibold text-foreground leading-snug">Configuration</span>
+              <span className="mt-2 text-xs text-muted-foreground">Clé OpenAI et consommation</span>
+            </button>
+          )}
         </div>
       </main>
     </div>

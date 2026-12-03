@@ -32,6 +32,7 @@ interface EditUserDialogProps {
     address: string | null;
     email: string;
     password?: string;
+    configuration_access: boolean;
   }) => Promise<unknown>;
 }
 
@@ -43,6 +44,7 @@ export function EditUserDialog({ user, open, onOpenChange, onSave }: EditUserDia
   const [address, setAddress] = React.useState("");
   const [password, setPassword] = React.useState("");
   const [confirmPassword, setConfirmPassword] = React.useState("");
+  const [configurationAccess, setConfigurationAccess] = React.useState(false);
   const [saving, setSaving] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
 
@@ -55,6 +57,7 @@ export function EditUserDialog({ user, open, onOpenChange, onSave }: EditUserDia
       setAddress(user.address ?? "");
       setPassword("");
       setConfirmPassword("");
+      setConfigurationAccess(user.configuration_access === true);
       setError(null);
     }
   }, [user]);
@@ -84,6 +87,7 @@ export function EditUserDialog({ user, open, onOpenChange, onSave }: EditUserDia
         phone: phone || null,
         address: address || null,
         password: nextPassword || undefined,
+        configuration_access: role === "super_admin" && configurationAccess,
       });
       onOpenChange(false);
     } catch (err) {
@@ -184,6 +188,26 @@ export function EditUserDialog({ user, open, onOpenChange, onSave }: EditUserDia
               </SelectContent>
             </Select>
           </div>
+          {role === "super_admin" && (
+            <div className="space-y-2">
+              <Label>Configuration</Label>
+              <Select
+                value={configurationAccess ? "oui" : "non"}
+                onValueChange={(value) => setConfigurationAccess(value === "oui")}
+              >
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="oui">Oui</SelectItem>
+                  <SelectItem value="non">Non</SelectItem>
+                </SelectContent>
+              </Select>
+              <p className="text-xs text-muted-foreground">
+                Oui ajoute le carré Configuration sur le portail, pour gérer la clé OpenAI.
+              </p>
+            </div>
+          )}
           {error && <p className="text-sm text-destructive">{error}</p>}
           <DialogFooter>
             <Button

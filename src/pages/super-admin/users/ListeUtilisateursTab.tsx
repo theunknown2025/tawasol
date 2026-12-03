@@ -63,6 +63,7 @@ export function ListeUtilisateursTab() {
     address: string | null;
     email: string;
     password?: string;
+    configuration_access: boolean;
   }) => {
     if (payload.password) {
       await setUserPassword({ user_id: payload.user_id, password: payload.password });
@@ -79,6 +80,7 @@ export function ListeUtilisateursTab() {
       phone: payload.phone,
       address: payload.address,
       email: payload.email,
+      configuration_access: payload.configuration_access,
     });
     toast.success(payload.password ? "Compte et mot de passe mis à jour" : "Compte mis à jour");
   };
@@ -246,7 +248,14 @@ export function ListeUtilisateursTab() {
                     <TableCell>{p.email}</TableCell>
                     <TableCell>{p.phone ?? "—"}</TableCell>
                     <TableCell className="max-w-[200px] truncate">{p.address ?? "—"}</TableCell>
-                    <TableCell>{ROLE_LABELS[p.role]}</TableCell>
+                    <TableCell>
+                      <div className="flex flex-col items-start gap-1">
+                        <span>{ROLE_LABELS[p.role]}</span>
+                        {p.role === "super_admin" && p.configuration_access && (
+                          <Badge variant="secondary">Configuration</Badge>
+                        )}
+                      </div>
+                    </TableCell>
                     <TableCell>{formatDate(p.created_at)}</TableCell>
                     <TableCell className="flex gap-1">
                       <Button

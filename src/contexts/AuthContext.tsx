@@ -59,6 +59,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const fetchProfileFromDb = async (userId: string): Promise<Profile | null> => {
     try {
       const { data, error } = await supabase.rpc("get_my_profile");
+      let row: Profile | null = null;
       if (error) {
         console.warn("RPC get_my_profile failed:", error.message);
         const { data: fallback } = await supabase
@@ -66,9 +67,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           .select("*")
           .eq("user_id", userId)
           .maybeSingle();
-        return fallback;
+        row = fallback;
+      } else {
+        row = Array.isArray(data) && data.length > 0 ? (data[0] as Profile) : null;
       }
-      return Array.isArray(data) && data.length > 0 ? data[0] : null;
+      if (!row) return null;
+      return {
+        ...row,
+        configuration_access: row.configuration_access === true,
+        from_database: true,
+      };
     } catch (err) {
       console.warn("fetchProfileFromDb error:", err);
       return null;
@@ -84,12 +92,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       return;
     }
     setUser(sessionUser);
-    const fromMeta = profileFromMetadata(
-      sessionUser.id,
-      sessionUser.email ?? "",
-      sessionUser.user_metadata
-    );
-    setProfile(fromMeta);
+    setProfile((current) => {
+      const fromMeta = profileFromMetadata(
+        sessionUser.id,
+        sessionUser.email ?? "",
+        sessionUser.user_metadata
+      );
+      if (fromMeta && current?.from_database && current.user_id === sessionUser.id) {
+        return {
+          ...fromMeta,
+          ...current,
+          email: sessionUser.email || current.email,
+        };
+      }
+      return fromMeta;
+    });
   };
 
   useEffect(() => {

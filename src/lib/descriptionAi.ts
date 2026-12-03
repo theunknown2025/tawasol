@@ -76,6 +76,7 @@ export async function requestDescriptionAi(
 
   const { system, temperature } = PROMPTS[action];
   const json = await requestOpenAIChat({
+    usage_source: "description",
     temperature,
     messages: [
       { role: "system", content: system },
