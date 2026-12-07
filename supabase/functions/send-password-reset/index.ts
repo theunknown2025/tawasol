@@ -47,8 +47,19 @@ function escapeHtml(value: string): string {
     .replace(/"/g, "&quot;");
 }
 
+const PRODUCTION_SITE = "https://beta-remess.pro";
+
 function siteBase(): string {
-  return (optionalEnv("PUBLIC_SITE_URL") ?? "https://beta-remess.pro").replace(/\/$/, "");
+  const configured = optionalEnv("PUBLIC_SITE_URL") ?? "";
+  try {
+    const url = new URL(configured);
+    const host = url.hostname.toLowerCase();
+    const local = host === "localhost" || host === "127.0.0.1";
+    if (url.protocol === "https:" && !local) return url.origin;
+  } catch {
+    /* The secret is missing or not a public https URL. */
+  }
+  return PRODUCTION_SITE;
 }
 
 function safeRedirect(raw: unknown): string {
@@ -56,10 +67,12 @@ function safeRedirect(raw: unknown): string {
   if (typeof raw !== "string" || !raw.trim()) return fallback;
   try {
     const url = new URL(raw.trim());
-    const local = url.hostname === "localhost" || url.hostname === "127.0.0.1";
-    if (url.protocol !== "https:" && !(url.protocol === "http:" && local)) return fallback;
+    const host = url.hostname.toLowerCase();
+    const local = host === "localhost" || host === "127.0.0.1";
+    if (url.protocol !== "https:" || local) return fallback;
+    if (url.origin !== siteBase()) return fallback;
     if (!url.pathname.replace(/\/$/, "").endsWith("/auth/reinitialiser")) return fallback;
-    return url.toString();
+    return `${url.origin}/auth/reinitialiser`;
   } catch {
     return fallback;
   }

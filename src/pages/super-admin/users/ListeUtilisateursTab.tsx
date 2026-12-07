@@ -15,7 +15,7 @@ import { useUsers } from "@/hooks/useUsers";
 import { usePasswordResetRequests } from "@/hooks/usePasswordResetRequests";
 import { useAuth } from "@/contexts/AuthContext";
 import { ROLE_LABELS, supabase, type Profile } from "@/lib/supabase";
-import { sendPasswordResetEmail } from "@/lib/usersApi";
+import { PASSWORD_RESET_REDIRECT, sendPasswordResetEmail } from "@/lib/usersApi";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { ViewUserDialog } from "./ViewUserDialog";
@@ -98,7 +98,7 @@ export function ListeUtilisateursTab() {
       const { error } = await sendPasswordResetEmail(
         session.access_token,
         target.user_id,
-        `${window.location.origin}/auth/reinitialiser`
+        PASSWORD_RESET_REDIRECT
       );
       if (error) {
         toast.error(error);

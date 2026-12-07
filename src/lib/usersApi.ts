@@ -97,11 +97,14 @@ export async function setUserPassword(
   return {};
 }
 
+/** Always the public site. A local admin session must not put localhost in the email. */
+export const PASSWORD_RESET_REDIRECT = "https://beta-remess.pro/auth/reinitialiser";
+
 /** Send the REMESS password-recovery email. Requires Super Admin session. */
 export async function sendPasswordResetEmail(
   token: string,
   userId: string,
-  redirectTo: string
+  redirectTo: string = PASSWORD_RESET_REDIRECT
 ): Promise<{ error?: string }> {
   const url = `${supabaseUrl}/functions/v1/send-password-reset`;
   const res = await fetch(url, {
